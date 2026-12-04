@@ -1,9 +1,13 @@
 // Path: packages/canvas_editor_flutter/test/canvas_editor_surface_extension_integration_test.dart
 
+import 'dart:async';
+
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
 import 'package:canvas_editor_flutter/extensions.dart';
 import 'package:canvas_editor_flutter/src/runtime/editor_runtime.dart';
 import 'package:canvas_editor_flutter/src/presentation/widgets/canvas_viewport_surface.dart';
+import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'
+    show FlutterFontLoader;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -132,6 +136,37 @@ final class _SurfaceSeamExtension
   }
 }
 
+final class _RecordingFonts implements FlutterFontLoader {
+  final requests = <Set<String>>[];
+  final completion = Completer<bool>();
+
+  @override
+  Iterable<String> get fallbackFontFamilies => const ['TestFont'];
+
+  @override
+  Future<bool> ensureLoaded(Iterable<String> families) {
+    requests.add(families.toSet());
+    return completion.future;
+  }
+}
+
+final class _RecordingImages implements rt.CanvasImageAssetResolver {
+  final requests = <String>[];
+  final dimensionRequests = <String>[];
+
+  @override
+  Future<Map<String, String>> resolveSources(List<String> refs) async {
+    requests.addAll(refs);
+    return const {};
+  }
+
+  @override
+  Future<Map<String, rt.Size2D>> resolveIntrinsicSizes(List<String> refs) async {
+    dimensionRequests.addAll(refs);
+    return const {};
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -216,6 +251,63 @@ void main() {
       expect(extension.codecReadCalls, 1);
     },
   );
+
+  testWidgets('loads image requirements independently of fonts', (tester) async {
+    final extension = _SurfaceSeamExtension();
+    final fonts = _RecordingFonts();
+    final images = _RecordingImages();
+    final base = _fixtureScene();
+    final scene = base.copyWith(
+      assets: const {
+        'asset-0': rt.CanvasImageAsset(
+          sourceRef: 'media:one',
+          intrinsicSize: rt.Size2D(200, 160),
+        ),
+      },
+      children: [
+        ...base.children,
+        const rt.Node.image(
+          id: 'image-0',
+          assetId: 'asset-0',
+          size: rt.Size2D(100, 100),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox.expand(
+          child: CanvasSceneEditor(
+            initialScene: scene,
+            resources: canvasRuntimeResourcesForTest(fonts: fonts, images: images),
+            extensions: [extension],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(fonts.completion.isCompleted, isFalse);
+    expect(fonts.requests, hasLength(1));
+    expect(images.requests, contains('media:one'));
+    expect(images.dimensionRequests, isEmpty);
+
+    final runtime = extension.runtime!;
+    final endSession = runtime.beginEditSession();
+    try {
+      runtime.updateTransform(_nodeId, rt.Affine2D.translation(80, 20));
+    } finally {
+      endSession();
+    }
+    await tester.pump();
+    expect(fonts.requests, hasLength(1));
+
+    final preparerCalls = extension.scenePreparerCalls;
+    fonts.completion.complete(true);
+    await tester.pumpAndSettle();
+    expect(extension.scenePreparerCalls, greaterThan(preparerCalls));
+    expect(fonts.requests, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('system font changes invalidate mounted editor text layout', (
     tester,
