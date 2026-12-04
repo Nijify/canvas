@@ -1,0 +1,27 @@
+{
+  "sceneFormatVersion": 7,
+  "artboardSize": {
+    "w": 1080.0,
+    "h": 1080.0
+  },
+  "backgroundFill": {
+    "type": "none"
+  },
+  "backgroundOpacity": 1.0,
+  "children": [
+    {
+      "type": "path",
+      "id": "path-none-1",
+      "fillRule": "nonZero",
+      "appearance": {
+        "foreground": {
+          "type": "none"
+        }
+      },
+      "geometry": {
+        "kind": "path",
+        "d": ""
+      }
+    }
+  ]
+}

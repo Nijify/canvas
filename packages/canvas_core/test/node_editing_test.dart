@@ -1,0 +1,65 @@
+// Path: packages/canvas_core/test/node_editing_test.dart
+
+import 'package:canvas_core/canvas_core_runtime.dart';
+import 'package:test/test.dart';
+
+Node _text({
+  String id = 'text',
+  String? name,
+
+  Affine2D xf = const Affine2D.identity(),
+}) {
+  return Node.text(
+    id: id,
+    name: name,
+
+    xf: xf,
+    text: 'Hello',
+    fontFamily: 'Inter',
+    fontWeight: 400,
+    fontSize: 16,
+  );
+}
+
+void main() {
+  group('NodeEditingX', () {
+    test('withName trims, normalizes blank names, and caps length', () {
+      final node = _text(name: 'Original');
+      final longName = List<String>.filled(81, 'x').join();
+      final cappedName = List<String>.filled(80, 'x').join();
+
+      expect(node.withName('  Headline  ').name, 'Headline');
+      expect(node.withName('   ').name, isNull);
+      expect(node.withName(longName).name, cappedName);
+
+      final eightyEmoji = List<String>.filled(80, '😀').join();
+      final eightyOneEmoji = List<String>.filled(81, '😀').join();
+
+      expect(node.withName(eightyEmoji).name, eightyEmoji);
+      expect(
+        node.withName(eightyOneEmoji).name,
+        List<String>.filled(80, '😀').join(),
+      );
+    });
+
+    test('safe edits preserve node identity and tree structure', () {
+      final child = _text(id: 'child');
+      final group = Node.group(
+        id: 'group',
+        name: 'Group',
+        children: <Node>[child],
+      );
+
+      final nextXf = Affine2D.translation(12, 34);
+
+      final renamed = group.withName('Renamed') as GroupNode;
+      final moved = renamed.withXf(nextXf) as GroupNode;
+
+      expect(moved.id, 'group');
+      expect(moved.name, 'Renamed');
+      expect(moved.xf, nextXf);
+      expect(moved.children, hasLength(1));
+      expect(identical(moved.children.single, child), isTrue);
+    });
+  });
+}

@@ -1,0 +1,47 @@
+{
+  "sceneFormatVersion": 7,
+  "artboardSize": {
+    "w": 1080.0,
+    "h": 1080.0
+  },
+  "backgroundFill": {
+    "type": "none"
+  },
+  "backgroundOpacity": 1.0,
+  "children": [
+    {
+      "type": "text",
+      "id": "text-gradient-1",
+      "text": "Hello",
+      "fontFamily": "Inter",
+      "fontWeight": 700,
+      "fontSize": 64.0,
+      "letterSpacing": 0.0,
+      "appearance": {
+        "foreground": {
+          "type": "gradient",
+          "grad": {
+            "start": {
+              "x": -223.67532368147135,
+              "y": -223.67532368147135
+            },
+            "end": {
+              "x": 1303.6753236814714,
+              "y": 1303.6753236814714
+            },
+            "stops": [
+              {
+                "offset": 0.3,
+                "color": 4279308561
+              },
+              {
+                "offset": 0.7,
+                "color": 4281558681
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
