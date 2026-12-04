@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_renderer_flutter/src/images/flutter_image_adapters.dart';
 import 'package:flutter/foundation.dart'
-    show ValueListenable, ValueNotifier;
+    show ValueListenable, ValueNotifier, mapEquals, setEquals;
 import 'package:flutter/widgets.dart' show ImageProvider, ResizeImage;
 
 /// Decodes an [ImageProvider] into an independently owned image handle.
@@ -82,6 +82,12 @@ class FlutterImagePool {
   ValueListenable<int> get revision => _revision;
 
   int _preloadGeneration = 0;
+
+  ({
+    Map<ElementId, _RasterRequest> requests,
+    Set<_RasterRequest> owned,
+    Future<List<FlutterImageLoadFailure>> future,
+  })? _pendingPreload;
 
   bool _disposed = false;
 
@@ -277,6 +283,7 @@ class FlutterImagePool {
     if (refs.isEmpty) return;
 
     _preloadGeneration++;
+    _pendingPreload = null;
     final invalidated = HashSet<ui.Image>.identity()
       ..addAll(
         _resources.entries
@@ -298,7 +305,8 @@ class FlutterImagePool {
   ///
   /// Logical source references identify stable content until invalidated.
   /// Ready resources with matching decode dimensions are reused without
-  /// resolving their access URLs again.
+  /// resolving their access URLs again. Concurrent calls with the same
+  /// resource requirements share an outstanding acquisition.
   ///
   /// [authoredScene] supplies retained asset ownership when [scene] is a
   /// prepared scene that may omit hidden content. Defaults to [scene]. Only
@@ -320,8 +328,6 @@ class FlutterImagePool {
     if (authoredScene != null && !identical(authoredScene, scene)) {
       requireCanvasSceneIntegrity(authoredScene);
     }
-    final generation = ++_preloadGeneration;
-
     final side = _decodeSide(targetW, targetH);
     final requests = <ElementId, _RasterRequest>{};
     final elementsByRequest = <_RasterRequest, List<ElementId>>{};
@@ -338,6 +344,15 @@ class FlutterImagePool {
       ...elementsByRequest.keys,
     };
 
+    final pending = _pendingPreload;
+    if (pending != null &&
+        mapEquals(pending.requests, requests) &&
+        setEquals(pending.owned, owned)) {
+      return pending.future;
+    }
+
+    final generation = ++_preloadGeneration;
+    _pendingPreload = null;
     _reconcilePaintImages(requests, owned);
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
@@ -346,6 +361,20 @@ class FlutterImagePool {
         .toList();
     if (missing.isEmpty) return const [];
 
+    final future = _loadMissing(missing, owned, generation).whenComplete(() {
+      if (_isCurrentPreloadRequest(generation)) _pendingPreload = null;
+    });
+    if (_isCurrentPreloadRequest(generation)) {
+      _pendingPreload = (requests: requests, owned: owned, future: future);
+    }
+    return future;
+  }
+
+  Future<List<FlutterImageLoadFailure>> _loadMissing(
+    List<MapEntry<_RasterRequest, List<ElementId>>> missing,
+    Set<_RasterRequest> owned,
+    int generation,
+  ) async {
     final failures = <FlutterImageLoadFailure>[];
     final renderableSourceByRef = await _resolveRenderableSources(
       missing.map((entry) => entry.key.sourceRef).toSet(),
@@ -436,6 +465,7 @@ class FlutterImagePool {
 
     _disposed = true;
     _preloadGeneration++;
+    _pendingPreload = null;
 
     final retainedImages = HashSet<ui.Image>.identity()
       ..addAll(_resources.values);

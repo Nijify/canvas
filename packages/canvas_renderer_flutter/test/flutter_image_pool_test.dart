@@ -889,6 +889,52 @@ void main() {
       expect(second.debugDisposed, isTrue);
     });
 
+    test('geometry edits share a pending resource acquisition', () async {
+      final image = await _createImage();
+      final started = Completer<void>();
+      final decoded = Completer<ui.Image?>();
+      var sourceCalls = 0;
+      var decoderCalls = 0;
+      const source = 'asset:assets/shared.png';
+      final pool = FlutterImagePool(
+        resolver: _TestImageAssetResolver(
+          resolveSourcesCallback: (refs) async {
+            sourceCalls++;
+            return {source: source};
+          },
+        ),
+        decoder: (_) {
+          decoderCalls++;
+          started.complete();
+          return decoded.future;
+        },
+      );
+      addTearDown(pool.dispose);
+      final scene = _sceneWithImages([source]);
+      final resized = scene.copyWith(
+        children: const [
+          Node.image(
+            id: 'image-0',
+            assetId: 'asset-0',
+            size: Size2D(150, 100),
+          ),
+        ],
+      );
+
+      final first = pool.preloadScene(scene);
+      await started.future;
+      final second = pool.preloadScene(resized);
+      await pumpEventQueue();
+      expect(sourceCalls, 1);
+      expect(decoderCalls, 1);
+
+      decoded.complete(image);
+      expect(await first, isEmpty);
+      expect(await second, isEmpty);
+      expect(pool.images['image-0'], same(image));
+      expect(image.debugDisposed, isFalse);
+    });
+
     test('invalidation supersedes a pending decode', () async {
       final stale = await _createImage();
       final latest = await _createImage();
@@ -921,7 +967,7 @@ void main() {
     });
 
     test(
-      'older concurrent source resolution cannot overwrite latest preload',
+      'invalidated source resolution cannot overwrite latest preload',
       () async {
         final firstResult = Completer<Map<String, String>>();
 
@@ -964,6 +1010,7 @@ void main() {
 
         await firstStarted.future;
 
+        pool.invalidateSources(['media:rotating']);
         final secondFuture = pool.preloadScene(scene);
 
         await secondStarted.future;
