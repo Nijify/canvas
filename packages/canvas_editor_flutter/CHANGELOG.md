@@ -1,3 +1,12 @@
+## 0.25.0
+
+- **Breaking:** require `canvas_renderer_flutter ^0.20.0`.
+- Retain authored image resources across visibility changes and reuse decoded
+  images through geometry edits.
+- Simplify editor resource loading. Acquire images and fonts independently,
+  skip repeated font requests for unchanged requirements, and invalidate text
+  layouts when fonts become available.
+
 ## 0.24.0
 
 - **Breaking:** require Flutter 3.50 and Dart 3.14, and migrate the editor's
