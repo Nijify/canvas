@@ -196,15 +196,11 @@ class FlutterImagePool {
     if (changed) _bumpRevision();
   }
 
-  void _setPaintImages(List<ElementId> ids, ui.Image? image) {
+  void _setPaintImages(List<ElementId> ids, ui.Image image) {
     var changed = false;
     for (final id in ids) {
       if (identical(_images[id], image)) continue;
-      if (image == null) {
-        _images.remove(id);
-      } else {
-        _images[id] = image;
-      }
+      _images[id] = image;
       changed = true;
     }
     if (changed) _bumpRevision();
@@ -376,7 +372,9 @@ class FlutterImagePool {
   /// registry. Prepared-only resources are retained while required for paint.
   ///
   /// Returns immutable, operation-local failures without making interactive
-  /// loading strict. Superseded or disposed operations return an empty list.
+  /// loading strict. A failed decode-size change preserves a previously
+  /// decoded same-source image. Superseded or disposed operations return
+  /// an empty list.
   Future<List<FlutterImageLoadFailure>> preloadScene(
     CanvasSceneDocument scene, {
     CanvasSceneDocument? authoredScene,
@@ -528,11 +526,9 @@ class FlutterImagePool {
   }) async {
     if (!_isCurrentPreloadRequest(generation)) return null;
 
-    // When a host resolver is installed, a missing result is authoritative.
-    if (renderableSource == null || renderableSource.isEmpty) {
-      _setPaintImages(ids, null);
-      return null;
-    }
+    // Reconciliation has already removed mismatched sources. A failed
+    // acquisition leaves any same-source raster available at its old size.
+    if (renderableSource == null || renderableSource.isEmpty) return null;
 
     try {
       final baseProvider = sourceToProvider(renderableSource);
@@ -553,7 +549,6 @@ class FlutterImagePool {
       }
 
       if (decoded == null) {
-        _setPaintImages(ids, null);
         return FlutterImageLoadFailure(
           sourceRef: request.sourceRef,
           phase: FlutterImageLoadPhase.rasterDecode,
@@ -569,7 +564,6 @@ class FlutterImagePool {
         return null;
       }
 
-      _setPaintImages(ids, null);
       return FlutterImageLoadFailure(
         sourceRef: request.sourceRef,
         phase: FlutterImageLoadPhase.rasterDecode,

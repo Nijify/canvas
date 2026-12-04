@@ -497,6 +497,56 @@ void main() {
       expect(second.debugDisposed, isTrue);
     });
 
+    test('failed size changes preserve the last usable raster', () async {
+      const source = 'asset:assets/shared.png';
+      final first = await _createImage();
+      final upgraded = await _createImage();
+      var resolveMissing = false;
+      var decoderCalls = 0;
+      final pool = FlutterImagePool(
+        resolver: _TestImageAssetResolver(
+          resolveSourcesCallback: (_) async =>
+              resolveMissing ? {} : {source: source},
+        ),
+        decoder: (_) async {
+          switch (decoderCalls++) {
+            case 0:
+              return first;
+            case 1:
+              return null;
+            case 2:
+              throw StateError('decode failed');
+            default:
+              return upgraded;
+          }
+        },
+      );
+      addTearDown(pool.dispose);
+      final scene = _sceneWithImages([source]);
+      await pool.preloadScene(scene, targetW: 128);
+      final revision = pool.revision.value;
+
+      resolveMissing = true;
+      final unresolved = await pool.preloadScene(scene, targetW: 256);
+      expect(unresolved.single.phase, FlutterImageLoadPhase.sourceResolution);
+      expect(pool.images['image-0'], same(first));
+
+      resolveMissing = false;
+      final absent = await pool.preloadScene(scene, targetW: 256);
+      expect(absent.single.phase, FlutterImageLoadPhase.rasterDecode);
+      expect(pool.images['image-0'], same(first));
+
+      final thrown = await pool.preloadScene(scene, targetW: 256);
+      expect(thrown.single.cause, isA<StateError>());
+      expect(pool.images['image-0'], same(first));
+      expect(first.debugDisposed, isFalse);
+      expect(pool.revision.value, revision);
+
+      expect(await pool.preloadScene(scene, targetW: 256), isEmpty);
+      expect(pool.images['image-0'], same(upgraded));
+      expect(first.debugDisposed, isTrue);
+    });
+
     test('source changes clear the previous image immediately', () async {
       final first = await _createImage(color: 0xFFFF0000);
       final second = await _createImage(color: 0xFF0000FF);
@@ -783,6 +833,71 @@ void main() {
         expect(await pixel(next), const ui.Color(0xFF0000FF));
       },
     );
+
+    test('failed replacement leaves a retained frame valid', () async {
+      final image = await _createImage();
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) async => calls++ == 0 ? image : null,
+      );
+      final text = FlutterTextPipeline();
+      addTearDown(pool.dispose);
+      addTearDown(text.dispose);
+      final services = CoreServices(textMeasurer: text);
+      final old = (await pool.prepareFrame(
+        evaluateScene(_sceneWithImages(['asset:assets/old.png']), services),
+      ))!;
+      addTearDown(old.dispose);
+      final displayed = old.images['image-0']!;
+
+      final failed = (await pool.prepareFrame(
+        evaluateScene(_sceneWithImages(['asset:assets/new.png']), services),
+      ))!;
+      expect(failed.failures.single.phase, FlutterImageLoadPhase.rasterDecode);
+      expect(failed.images, isEmpty);
+      expect(image.debugDisposed, isTrue);
+      expect(displayed.debugDisposed, isFalse);
+      failed.dispose();
+      expect(displayed.debugDisposed, isFalse);
+    });
+
+    test('invalidated and disposed pending frames release late images', () async {
+      final stale = await _createImage();
+      final late = await _createImage();
+      final started = [Completer<void>(), Completer<void>()];
+      final pending = [Completer<ui.Image?>(), Completer<ui.Image?>()];
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) {
+          final index = calls++;
+          started[index].complete();
+          return pending[index].future;
+        },
+      );
+      final text = FlutterTextPipeline();
+      addTearDown(pool.dispose);
+      addTearDown(text.dispose);
+      const source = 'asset:assets/shared.png';
+      final evaluation = evaluateScene(
+        _sceneWithImages([source]),
+        CoreServices(textMeasurer: text),
+      );
+
+      final obsolete = pool.prepareFrame(evaluation);
+      await started[0].future;
+      pool.invalidateSources([source]);
+      final replacement = pool.prepareFrame(evaluation);
+      await started[1].future;
+
+      pending[0].complete(stale);
+      expect(await obsolete, isNull);
+      expect(stale.debugDisposed, isTrue);
+
+      pool.dispose();
+      pending[1].complete(late);
+      expect(await replacement, isNull);
+      expect(late.debugDisposed, isTrue);
+    });
 
     test('ready frames return synchronously and share decoded pixels', () async {
       final decoded = await _createImage();

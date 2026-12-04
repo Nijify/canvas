@@ -1,6 +1,0 @@
-.venv/
-.cache/
-.build/
-__pycache__/
-*.onnx
-*.tflite
