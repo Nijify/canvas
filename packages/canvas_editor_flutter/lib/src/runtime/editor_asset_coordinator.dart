@@ -33,7 +33,10 @@ class EditorAssetCoordinator {
   ///
   /// Returns true when at least one requested font family became available
   /// during this call.
-  Future<bool> ensureForScene(rt.CanvasSceneDocument scene) async {
+  Future<bool> ensureForScene(
+    rt.CanvasSceneDocument scene, {
+    rt.CanvasSceneDocument? authoredScene,
+  }) async {
     if (_disposed) {
       return false;
     }
@@ -47,7 +50,12 @@ class EditorAssetCoordinator {
     // immediately so the pool can reconcile sources even while fonts load.
     final (fontsChanged, _) = await (
       assets.fonts.ensureLoaded(families),
-      pool.preloadScene(scene, targetW: targetW, targetH: targetH),
+      pool.preloadScene(
+        scene,
+        authoredScene: authoredScene,
+        targetW: targetW,
+        targetH: targetH,
+      ),
     ).wait;
 
     return fontsChanged;

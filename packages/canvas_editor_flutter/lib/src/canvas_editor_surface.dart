@@ -121,7 +121,7 @@ class _CanvasEditorSurfaceState<TSourceDocument>
   late final VoidCallback _renderListener;
   late final VoidCallback _documentListener;
 
-  CanvasSceneDocument? _lastAssetScene;
+  (CanvasSceneDocument, CanvasSceneDocument)? _lastAssetScenes;
   bool _isDisposing = false;
 
   // Latest viewport size reported by CanvasViewport (screen px).
@@ -174,14 +174,16 @@ class _CanvasEditorSurfaceState<TSourceDocument>
   }
 
   void _ensureAssetsForScene(CanvasSceneDocument scene) {
-    if (identical(_lastAssetScene, scene) || _lastAssetScene == scene) {
-      return;
-    }
-
-    _lastAssetScene = scene;
+    final authoredScene = _runtime.baseDocument;
+    final scenes = (scene, authoredScene);
+    if (_lastAssetScenes == scenes) return;
+    _lastAssetScenes = scenes;
 
     unawaited(() async {
-      final fontsChanged = await _assetCoordinator.ensureForScene(scene);
+      final fontsChanged = await _assetCoordinator.ensureForScene(
+        scene,
+        authoredScene: authoredScene,
+      );
 
       if (_isDisposing) {
         return;

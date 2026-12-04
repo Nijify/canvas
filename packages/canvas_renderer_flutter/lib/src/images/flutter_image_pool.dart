@@ -6,14 +6,15 @@ import 'dart:ui' as ui;
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_renderer_flutter/src/images/flutter_image_adapters.dart';
 import 'package:flutter/foundation.dart'
-    show ValueListenable, ValueNotifier, mapEquals;
+    show ValueListenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show ImageProvider, ResizeImage;
 
 /// Decodes an [ImageProvider] into an independently owned image handle.
 ///
 /// A non-null image returned by this function transfers ownership of that
-/// handle to [FlutterImagePool]. The pool will dispose it when no element
-/// retains it, or when the pool is disposed.
+/// handle to [FlutterImagePool]. The pool will dispose it when the resource
+/// is no longer owned by the document or needed for painting, or when the
+/// pool is disposed.
 typedef FlutterImageDecoder =
     Future<ui.Image?> Function(ImageProvider<Object> provider);
 
@@ -48,17 +49,11 @@ final class FlutterImageLoadFailure {
 
 typedef _RasterRequest = ({String sourceRef, int? width, int? height});
 
-class _DecodedRaster {
-  const _DecodedRaster(this.request, this.image);
-
-  final _RasterRequest request;
-  final ui.Image image;
-}
-
 /// Owns all Flutter image state associated with one editor/rendering surface.
 ///
 /// Asset dimensions stay in the scene. The pool shares decoded raster handles
 /// across elements with matching source references and decode dimensions.
+/// Resources remain available while owned by the authored asset registry.
 ///
 /// One pool must not be shared between unrelated documents because its state is
 /// keyed by document-local [ElementId] values.
@@ -70,7 +65,7 @@ class FlutterImagePool {
 
   final FlutterImageDecoder _decoder;
 
-  // Paint projection of the image resource references below.
+  // Only the images currently needed by the paint scene.
   final Map<ElementId, ui.Image?> _images = <ElementId, ui.Image?>{};
 
   /// Live, read-only view of the currently decoded images.
@@ -79,7 +74,7 @@ class FlutterImagePool {
   late final Map<ElementId, ui.Image?> images =
       UnmodifiableMapView<ElementId, ui.Image?>(_images);
 
-  final _resourceRefs = <ElementId, _DecodedRaster>{};
+  final _resources = <_RasterRequest, ui.Image>{};
 
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
 
@@ -99,40 +94,53 @@ class FlutterImagePool {
     _revision.value++;
   }
 
-  void _replaceResourceRefs(Map<ElementId, _DecodedRaster> next) {
-    if (mapEquals(_resourceRefs, next)) return;
+  void _pruneResources(Set<_RasterRequest> owned) {
+    final painted = HashSet<ui.Image>.identity()
+      ..addAll(_images.values.whereType<ui.Image>());
+    final removed = HashSet<ui.Image>.identity();
 
-    final previousImages = HashSet<ui.Image>.identity()
-      ..addAll(_resourceRefs.values.map((raster) => raster.image));
-    final retainedImages = HashSet<ui.Image>.identity()
-      ..addAll(next.values.map((raster) => raster.image));
+    _resources.removeWhere((request, image) {
+      if (owned.contains(request) || painted.contains(image)) return false;
+      removed.add(image);
+      return true;
+    });
 
-    _resourceRefs
-      ..clear()
-      ..addAll(next);
-    _images
-      ..clear()
-      ..addEntries(
-        next.entries.map((entry) => MapEntry(entry.key, entry.value.image)),
-      );
+    if (removed.isEmpty) return;
 
-    for (final image in previousImages) {
-      if (!retainedImages.contains(image)) image.dispose();
+    final retained = HashSet<ui.Image>.identity()
+      ..addAll(_resources.values);
+    for (final image in removed) {
+      if (!retained.contains(image)) image.dispose();
     }
-
-    _bumpRevision();
   }
 
-  void _setResourceRefs(List<ElementId> ids, _DecodedRaster? raster) {
-    final next = Map.of(_resourceRefs);
+  void _replacePaintImages(
+    Map<ElementId, ui.Image?> next,
+    Set<_RasterRequest> owned,
+  ) {
+    final changed =
+        _images.length != next.length ||
+        next.entries.any((entry) => !identical(_images[entry.key], entry.value));
+
+    _images
+      ..clear()
+      ..addAll(next);
+    _pruneResources(owned);
+    if (changed) _bumpRevision();
+  }
+
+  void _setPaintImages(List<ElementId> ids, ui.Image? image) {
+    var changed = false;
     for (final id in ids) {
-      if (raster == null) {
-        next.remove(id);
+      if (identical(_images[id], image)) continue;
+      if (image == null) {
+        _images.remove(id);
       } else {
-        next[id] = raster;
+        _images[id] = image;
       }
+      changed = true;
     }
-    _replaceResourceRefs(next);
+    if (changed) _bumpRevision();
   }
 
   int? _decodeSide(int? width, int? height) {
@@ -222,25 +230,38 @@ class FlutterImagePool {
     }
   }
 
-  void _reconcileResourceRefs(Map<ElementId, _RasterRequest> requests) {
-    final existingByRequest = {
-      for (final raster in _resourceRefs.values) raster.request: raster,
-    };
-    final next = <ElementId, _DecodedRaster>{};
+  _RasterRequest _requestFor(CanvasImageAsset asset, int? side) {
+    final dimensions = _decodeDims(side, asset.intrinsicSize);
+    return (
+      sourceRef: asset.sourceRef.trim(),
+      width: dimensions.width,
+      height: dimensions.height,
+    );
+  }
 
+  void _reconcilePaintImages(
+    Map<ElementId, _RasterRequest> requests,
+    Set<_RasterRequest> owned,
+  ) {
+    final requestByImage = HashMap<ui.Image, _RasterRequest>.identity();
+    for (final entry in _resources.entries) {
+      requestByImage[entry.value] = entry.key;
+    }
+
+    final next = <ElementId, ui.Image?>{};
     for (final entry in requests.entries) {
-      final existing = existingByRequest[entry.value];
-      final previous = _resourceRefs[entry.key];
-      if (existing != null) {
-        next[entry.key] = existing;
+      final ready = _resources[entry.value];
+      final previous = _images[entry.key];
+      if (ready != null) {
+        next[entry.key] = ready;
       } else if (previous != null &&
-          previous.request.sourceRef == entry.value.sourceRef) {
+          requestByImage[previous]?.sourceRef == entry.value.sourceRef) {
         // Keep a same-source raster visible while its new size is decoding.
         next[entry.key] = previous;
       }
     }
 
-    _replaceResourceRefs(next);
+    _replacePaintImages(next, owned);
   }
 
   /// Releases decoded resources for changed logical image sources.
@@ -256,11 +277,21 @@ class FlutterImagePool {
     if (refs.isEmpty) return;
 
     _preloadGeneration++;
-    _replaceResourceRefs({
-      for (final entry in _resourceRefs.entries)
-        if (!refs.contains(entry.value.request.sourceRef))
-          entry.key: entry.value,
-    });
+    final invalidated = HashSet<ui.Image>.identity()
+      ..addAll(
+        _resources.entries
+            .where((entry) => refs.contains(entry.key.sourceRef))
+            .map((entry) => entry.value),
+      );
+    _replacePaintImages(
+      {
+        for (final entry in _images.entries)
+          if (!invalidated.contains(entry.value)) entry.key: entry.value,
+      },
+      _resources.keys
+          .where((request) => !refs.contains(request.sourceRef))
+          .toSet(),
+    );
   }
 
   /// Decodes raster images for painting.
@@ -269,16 +300,26 @@ class FlutterImagePool {
   /// Ready resources with matching decode dimensions are reused without
   /// resolving their access URLs again.
   ///
+  /// [authoredScene] supplies retained asset ownership when [scene] is a
+  /// prepared scene that may omit hidden content. Defaults to [scene]. Only
+  /// resources required for painting are acquired, but decoded resources stay
+  /// available while their source and decode size belong to the authored asset
+  /// registry. Prepared-only resources are retained while required for paint.
+  ///
   /// Returns immutable, operation-local failures without making interactive
   /// loading strict. Superseded or disposed operations return an empty list.
   Future<List<FlutterImageLoadFailure>> preloadScene(
     CanvasSceneDocument scene, {
+    CanvasSceneDocument? authoredScene,
     int? targetW,
     int? targetH,
   }) async {
     if (_disposed) return const [];
 
     requireCanvasSceneIntegrity(scene);
+    if (authoredScene != null && !identical(authoredScene, scene)) {
+      requireCanvasSceneIntegrity(authoredScene);
+    }
     final generation = ++_preloadGeneration;
 
     final side = _decodeSide(targetW, targetH);
@@ -286,24 +327,22 @@ class FlutterImagePool {
     final elementsByRequest = <_RasterRequest, List<ElementId>>{};
 
     for (final image in _collectImageNodes(scene)) {
-      final asset = scene.assets[image.assetId]!;
-      final dimensions = _decodeDims(side, asset.intrinsicSize);
-      final request = (
-        sourceRef: asset.sourceRef.trim(),
-        width: dimensions.width,
-        height: dimensions.height,
-      );
+      final request = _requestFor(scene.assets[image.assetId]!, side);
       requests[image.id] = request;
       (elementsByRequest[request] ??= []).add(image.id);
     }
 
-    _reconcileResourceRefs(requests);
+    final owned = <_RasterRequest>{
+      for (final asset in (authoredScene ?? scene).assets.values)
+        _requestFor(asset, side),
+      ...elementsByRequest.keys,
+    };
+
+    _reconcilePaintImages(requests, owned);
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
     final missing = elementsByRequest.entries
-        .where(
-          (entry) => _resourceRefs[entry.value.first]?.request != entry.key,
-        )
+        .where((entry) => !_resources.containsKey(entry.key))
         .toList();
     if (missing.isEmpty) return const [];
 
@@ -327,6 +366,7 @@ class FlutterImagePool {
 
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
+    _pruneResources(owned);
     failures.addAll(decodeFailures.whereType<FlutterImageLoadFailure>());
     return List<FlutterImageLoadFailure>.unmodifiable(failures);
   }
@@ -341,7 +381,7 @@ class FlutterImagePool {
 
     // When a host resolver is installed, a missing result is authoritative.
     if (renderableSource == null || renderableSource.isEmpty) {
-      _setResourceRefs(ids, null);
+      _setPaintImages(ids, null);
       return null;
     }
 
@@ -364,7 +404,7 @@ class FlutterImagePool {
       }
 
       if (decoded == null) {
-        _setResourceRefs(ids, null);
+        _setPaintImages(ids, null);
         return FlutterImageLoadFailure(
           sourceRef: request.sourceRef,
           phase: FlutterImageLoadPhase.rasterDecode,
@@ -372,14 +412,15 @@ class FlutterImagePool {
         );
       }
 
-      _setResourceRefs(ids, _DecodedRaster(request, decoded));
+      _resources[request] = decoded;
+      _setPaintImages(ids, decoded);
       return null;
     } catch (error, stackTrace) {
       if (!_isCurrentPreloadRequest(generation)) {
         return null;
       }
 
-      _setResourceRefs(ids, null);
+      _setPaintImages(ids, null);
       return FlutterImageLoadFailure(
         sourceRef: request.sourceRef,
         phase: FlutterImageLoadPhase.rasterDecode,
@@ -397,14 +438,14 @@ class FlutterImagePool {
     _preloadGeneration++;
 
     final retainedImages = HashSet<ui.Image>.identity()
-      ..addAll(_images.values.whereType<ui.Image>());
+      ..addAll(_resources.values);
 
     for (final image in retainedImages) {
       image.dispose();
     }
 
     _images.clear();
-    _resourceRefs.clear();
+    _resources.clear();
 
     _revision.dispose();
   }

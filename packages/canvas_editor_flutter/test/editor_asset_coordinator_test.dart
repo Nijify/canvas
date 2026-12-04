@@ -165,6 +165,16 @@ void main() {
       expect(pool.revision.value, 1);
       expect(decoded.debugDisposed, isFalse);
 
+      final authored = _imageScene('media:one');
+      final hidden = authored.copyWith(children: const [], assets: const {});
+      await coordinator.ensureForScene(hidden, authoredScene: authored);
+      expect(pool.images, isEmpty);
+      expect(decoded.debugDisposed, isFalse);
+
+      await coordinator.ensureForScene(authored);
+      expect(decoderCalls, 1);
+      expect(pool.images['image-0'], same(decoded));
+
       coordinator.dispose();
       pool.dispose();
 

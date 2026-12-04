@@ -377,6 +377,73 @@ void main() {
       expect(pool.images['image-1'], same(second));
     });
 
+    test('retains authored images across visibility changes', () async {
+      const source = 'asset:assets/shared.png';
+      final first = await _createImage();
+      final second = await _createImage();
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) async => calls++ == 0 ? first : second,
+      );
+      addTearDown(pool.dispose);
+      final authored = _sceneWithImages([source]);
+      final hidden = _sceneWithImages(const []);
+
+      await pool.preloadScene(hidden, authoredScene: authored);
+      expect(calls, 0);
+      expect(pool.images, isEmpty);
+
+      await pool.preloadScene(authored);
+      expect(pool.images['image-0'], same(first));
+
+      await pool.preloadScene(hidden, authoredScene: authored);
+      expect(pool.images, isEmpty);
+      expect(first.debugDisposed, isFalse);
+
+      final revealed = authored.copyWith(
+        children: const [
+          Node.image(
+            id: 'revealed-image',
+            assetId: 'asset-0',
+            size: Size2D(100, 100),
+          ),
+        ],
+      );
+      await pool.preloadScene(revealed, authoredScene: authored);
+      expect(calls, 1);
+      expect(pool.images['revealed-image'], same(first));
+
+      await pool.preloadScene(hidden, authoredScene: authored);
+      pool.invalidateSources([source]);
+      expect(first.debugDisposed, isTrue);
+      expect(pool.images, isEmpty);
+
+      await pool.preloadScene(authored);
+      expect(calls, 2);
+      expect(pool.images['image-0'], same(second));
+
+      await pool.preloadScene(hidden, authoredScene: authored);
+      expect(second.debugDisposed, isFalse);
+      await pool.preloadScene(hidden);
+      expect(second.debugDisposed, isTrue);
+    });
+
+    test('disposal releases hidden authored resources', () async {
+      final image = await _createImage();
+      final pool = FlutterImagePool(decoder: (_) async => image);
+      final authored = _sceneWithImages(['asset:assets/hidden.png']);
+
+      await pool.preloadScene(authored);
+      await pool.preloadScene(
+        authored.copyWith(children: const []),
+      );
+      expect(pool.images, isEmpty);
+      expect(image.debugDisposed, isFalse);
+
+      pool.dispose();
+      expect(image.debugDisposed, isTrue);
+    });
+
     test('raster changes update repaint revision', () async {
       final decoded = await _createImage();
 
