@@ -9,7 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _testImageSize = Size2D(800, 600);
 
-CanvasSceneDocument _sceneWithImages(List<String> sourceRefs) {
+CanvasSceneDocument _sceneWithImages(
+  List<String> sourceRefs, {
+  List<Size2D>? intrinsicSizes,
+}) {
   return CanvasSceneDocument(
     artboardSize: const Size2D(300, 200),
     backgroundFill: const CanvasFill.none(),
@@ -17,7 +20,7 @@ CanvasSceneDocument _sceneWithImages(List<String> sourceRefs) {
     assets: <CanvasAssetId, CanvasImageAsset>{
       for (var i = 0; i < sourceRefs.length; i++)
         'asset-$i': CanvasImageAsset(
-          intrinsicSize: _testImageSize,
+          intrinsicSize: intrinsicSizes?[i] ?? _testImageSize,
           sourceRef: sourceRefs[i],
         ),
     },
@@ -276,6 +279,102 @@ void main() {
 
       expect(images, isEmpty);
       expect(decoded.debugDisposed, isTrue);
+    });
+
+    test(
+      'shares decoded resources until the last element releases them',
+      () async {
+        const source = 'asset:assets/shared.png';
+        final decoded = await _createImage();
+        var decoderCalls = 0;
+        final pool = FlutterImagePool(
+          decoder: (_) async {
+            decoderCalls++;
+            return decoded;
+          },
+        );
+        addTearDown(pool.dispose);
+
+        await pool.preloadScene(_sceneWithImages([source, source]));
+        expect(decoderCalls, 1);
+        expect(pool.images['image-0'], same(decoded));
+        expect(pool.images['image-1'], same(decoded));
+
+        await pool.preloadScene(_sceneWithImages([source]));
+        expect(pool.images, hasLength(1));
+        expect(decoded.debugDisposed, isFalse);
+
+        await pool.preloadScene(_sceneWithImages([source, source]));
+        expect(decoderCalls, 1);
+        expect(pool.images['image-1'], same(decoded));
+
+        await pool.preloadScene(_sceneWithImages(const []));
+        expect(pool.images, isEmpty);
+        expect(decoded.debugDisposed, isTrue);
+      },
+    );
+
+    test(
+      'changing one element keeps a shared resource for the others',
+      () async {
+        const sharedSource = 'asset:assets/shared.png';
+        const otherSource = 'asset:assets/other.png';
+        final shared = await _createImage();
+        final other = await _createImage(color: 0xFFFF0000);
+        final replacement = Completer<ui.Image?>();
+        final replacementStarted = Completer<void>();
+        var decoderCalls = 0;
+        final pool = FlutterImagePool(
+          decoder: (_) {
+            if (decoderCalls++ == 0) return Future.value(shared);
+            replacementStarted.complete();
+            return replacement.future;
+          },
+        );
+        addTearDown(pool.dispose);
+
+        await pool.preloadScene(_sceneWithImages([sharedSource, sharedSource]));
+
+        final pending = pool.preloadScene(
+          _sceneWithImages([otherSource, sharedSource]),
+        );
+        expect(pool.images['image-0'], isNull);
+        expect(pool.images['image-1'], same(shared));
+        expect(shared.debugDisposed, isFalse);
+
+        await replacementStarted.future;
+        replacement.complete(other);
+        await pending;
+        expect(decoderCalls, 2);
+        expect(pool.images['image-0'], same(other));
+        expect(pool.images['image-1'], same(shared));
+
+        await pool.preloadScene(_sceneWithImages([otherSource]));
+        expect(shared.debugDisposed, isTrue);
+        expect(other.debugDisposed, isFalse);
+      },
+    );
+
+    test('different decode dimensions use separate resources', () async {
+      const source = 'asset:assets/shared.png';
+      final first = await _createImage();
+      final second = await _createImage();
+      var decoderCalls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) async => decoderCalls++ == 0 ? first : second,
+      );
+      addTearDown(pool.dispose);
+
+      await pool.preloadScene(
+        _sceneWithImages(
+          [source, source],
+          intrinsicSizes: const [Size2D(800, 600), Size2D(600, 800)],
+        ),
+        targetW: 128,
+      );
+      expect(decoderCalls, 2);
+      expect(pool.images['image-0'], same(first));
+      expect(pool.images['image-1'], same(second));
     });
 
     test('raster changes update repaint revision', () async {
