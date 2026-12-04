@@ -1,5 +1,7 @@
 // Path: lib/src/runtime/editor_asset_coordinator.dart
 
+import 'dart:async';
+
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
 
@@ -19,14 +21,12 @@ class EditorAssetCoordinator {
   final int targetW;
   final int targetH;
 
-  int _revision = 0;
   bool _disposed = false;
 
   void dispose() {
     if (_disposed) return;
 
     _disposed = true;
-    _revision++;
   }
 
   /// Ensures runtime resources needed by [scene].
@@ -38,26 +38,17 @@ class EditorAssetCoordinator {
       return false;
     }
 
-    final localRevision = ++_revision;
-
-    bool stillValid() {
-      return !_disposed && localRevision == _revision;
-    }
-
     final families = rt.collectSceneFontFamilies(
       scene,
       fallbackFontFamilies: assets.fonts.fallbackFontFamilies,
     );
 
-    final fontsChanged = await assets.fonts.ensureLoaded(families);
-
-    // Font registration is global Flutter state. Preserve the result even when
-    // this scene request became stale so the editor can clear cached layouts.
-    if (!stillValid()) {
-      return fontsChanged;
-    }
-
-    await pool.preloadScene(scene, targetW: targetW, targetH: targetH);
+    // Images and fonts have independent lifecycles. Start the image request
+    // immediately so the pool can reconcile sources even while fonts load.
+    final (fontsChanged, _) = await (
+      assets.fonts.ensureLoaded(families),
+      pool.preloadScene(scene, targetW: targetW, targetH: targetH),
+    ).wait;
 
     return fontsChanged;
   }

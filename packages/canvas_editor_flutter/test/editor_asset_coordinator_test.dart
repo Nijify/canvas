@@ -173,48 +173,47 @@ void main() {
     },
   );
 
-  test('coordinator disposal invalidates blocked font preparation', () async {
+  test('image resources load while font preparation is blocked', () async {
     final fontLoad = Completer<bool>();
-
     final fonts = _BlockingFonts(fontLoad.future);
-    final icons = _FakeIcons();
-
+    final decoded = await _createImage();
     final images = _FakeImages(
-      sources: const <String, String>{},
-      intrinsicSizes: const <String, Size2D>{},
+      sources: const {'media:one': 'asset:assets/resolved.png'},
+      intrinsicSizes: const {},
     );
-
+    final decodedImage = Completer<void>();
     final pool = FlutterImagePool(
       resolver: images,
-      decoder: (_) {
-        throw StateError('Decoder must not be reached.');
+      decoder: (_) async {
+        decodedImage.complete();
+        return decoded;
       },
     );
-
     final resources = CanvasRuntimeResources(
       fonts: fonts,
-      pickerFonts: const <FontPickerItem>[],
-      icons: icons,
+      pickerFonts: const [],
+      icons: _FakeIcons(),
       images: images,
     );
-
     final coordinator = EditorAssetCoordinator(assets: resources, pool: pool);
-
+    addTearDown(pool.dispose);
     final future = coordinator.ensureForScene(_imageScene('media:one'));
 
     await fonts.started.future;
+    await decodedImage.future;
+    await pumpEventQueue();
+    expect(fontLoad.isCompleted, isFalse);
+    expect(pool.images['image-0'], same(decoded));
+    expect(images.requestedSources, ['media:one']);
 
     coordinator.dispose();
-    fontLoad.complete(false);
-
-    final result = await future;
-
-    expect(result, isFalse);
-    expect(images.requestedSources, isEmpty);
-    expect(images.requestedIntrinsicSizes, isEmpty);
-    expect(pool.images, isEmpty);
-
     pool.dispose();
+    fontLoad.complete(true);
+
+    // Registration is global and must still be reported to the editor.
+    expect(await future, isTrue);
+    expect(decoded.debugDisposed, isTrue);
+    expect(pool.images, isEmpty);
   });
 }
 

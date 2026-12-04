@@ -71,7 +71,7 @@ class FlutterImagePool {
 
   final FlutterImageDecoder _decoder;
 
-  // Paint projection of the resource bindings below.
+  // Paint projection of the image resource references below.
   final Map<ElementId, ui.Image?> _images = <ElementId, ui.Image?>{};
 
   /// Live, read-only view of the currently decoded images.
@@ -80,7 +80,7 @@ class FlutterImagePool {
   late final Map<ElementId, ui.Image?> images =
       UnmodifiableMapView<ElementId, ui.Image?>(_images);
 
-  final _bindings = <ElementId, _DecodedRaster>{};
+  final _resourceRefs = <ElementId, _DecodedRaster>{};
 
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
 
@@ -100,15 +100,15 @@ class FlutterImagePool {
     _revision.value++;
   }
 
-  void _replaceBindings(Map<ElementId, _DecodedRaster> next) {
-    if (mapEquals(_bindings, next)) return;
+  void _replaceResourceRefs(Map<ElementId, _DecodedRaster> next) {
+    if (mapEquals(_resourceRefs, next)) return;
 
     final previousImages = HashSet<ui.Image>.identity()
-      ..addAll(_bindings.values.map((raster) => raster.image));
+      ..addAll(_resourceRefs.values.map((raster) => raster.image));
     final retainedImages = HashSet<ui.Image>.identity()
       ..addAll(next.values.map((raster) => raster.image));
 
-    _bindings
+    _resourceRefs
       ..clear()
       ..addAll(next);
     _images
@@ -124,8 +124,8 @@ class FlutterImagePool {
     _bumpRevision();
   }
 
-  void _bindRaster(List<ElementId> ids, _DecodedRaster? raster) {
-    final next = Map.of(_bindings);
+  void _setResourceRefs(List<ElementId> ids, _DecodedRaster? raster) {
+    final next = Map.of(_resourceRefs);
     for (final id in ids) {
       if (raster == null) {
         next.remove(id);
@@ -133,7 +133,7 @@ class FlutterImagePool {
         next[id] = raster;
       }
     }
-    _replaceBindings(next);
+    _replaceResourceRefs(next);
   }
 
   int? _decodeSide(int? width, int? height) {
@@ -223,15 +223,15 @@ class FlutterImagePool {
     }
   }
 
-  void _reconcileBindings(Map<ElementId, _RasterRequest> requests) {
+  void _reconcileResourceRefs(Map<ElementId, _RasterRequest> requests) {
     final existingByRequest = {
-      for (final raster in _bindings.values) raster.request: raster,
+      for (final raster in _resourceRefs.values) raster.request: raster,
     };
     final next = <ElementId, _DecodedRaster>{};
 
     for (final entry in requests.entries) {
       final existing = existingByRequest[entry.value];
-      final previous = _bindings[entry.key];
+      final previous = _resourceRefs[entry.key];
       if (existing != null) {
         next[entry.key] = existing;
       } else if (previous != null &&
@@ -241,7 +241,7 @@ class FlutterImagePool {
       }
     }
 
-    _replaceBindings(next);
+    _replaceResourceRefs(next);
   }
 
   /// Decodes raster images for painting.
@@ -274,7 +274,7 @@ class FlutterImagePool {
       (elementsByRequest[request] ??= []).add(image.id);
     }
 
-    _reconcileBindings(requests);
+    _reconcileResourceRefs(requests);
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
     final failures = <FlutterImageLoadFailure>[];
@@ -311,11 +311,11 @@ class FlutterImagePool {
 
     // When a host resolver is installed, a missing result is authoritative.
     if (renderableSource == null || renderableSource.isEmpty) {
-      _bindRaster(ids, null);
+      _setResourceRefs(ids, null);
       return null;
     }
 
-    final existing = _bindings[ids.first];
+    final existing = _resourceRefs[ids.first];
     if (existing != null &&
         existing.request == request &&
         existing.renderableSource == renderableSource) {
@@ -341,7 +341,7 @@ class FlutterImagePool {
       }
 
       if (decoded == null) {
-        _bindRaster(ids, null);
+        _setResourceRefs(ids, null);
         return FlutterImageLoadFailure(
           sourceRef: request.sourceRef,
           phase: FlutterImageLoadPhase.rasterDecode,
@@ -349,14 +349,14 @@ class FlutterImagePool {
         );
       }
 
-      _bindRaster(ids, _DecodedRaster(request, renderableSource, decoded));
+      _setResourceRefs(ids, _DecodedRaster(request, renderableSource, decoded));
       return null;
     } catch (error, stackTrace) {
       if (!_isCurrentPreloadRequest(generation)) {
         return null;
       }
 
-      _bindRaster(ids, null);
+      _setResourceRefs(ids, null);
       return FlutterImageLoadFailure(
         sourceRef: request.sourceRef,
         phase: FlutterImageLoadPhase.rasterDecode,
@@ -381,7 +381,7 @@ class FlutterImagePool {
     }
 
     _images.clear();
-    _bindings.clear();
+    _resourceRefs.clear();
 
     _revision.dispose();
   }
