@@ -683,6 +683,187 @@ void main() {
     });
   });
 
+  group('FlutterImagePool prepared frames', () {
+    test(
+      'a displayed frame keeps its pixels through source replacement',
+      () async {
+        final first = await _createImage(color: 0xFFFF0000);
+        final second = await _createImage(color: 0xFF0000FF);
+        final started = Completer<void>();
+        final decoded = Completer<ui.Image?>();
+        var calls = 0;
+        final pool = FlutterImagePool(
+          decoder: (_) {
+            if (calls++ == 0) return Future.value(first);
+            started.complete();
+            return decoded.future;
+          },
+        );
+        final text = FlutterTextPipeline();
+        addTearDown(pool.dispose);
+        addTearDown(text.dispose);
+        final renderer = CanvasRenderer(text: text);
+
+        SceneEvaluation evaluation(String source) => evaluateScene(
+          _sceneWithImages([source, source]).copyWith(
+            children: [
+              Node.image(
+                id: 'image-0',
+                assetId: 'asset-0',
+                xf: Affine2D.translation(32, 32),
+                size: const Size2D(24, 24),
+              ),
+              Node.image(
+                id: 'image-1',
+                assetId: 'asset-1',
+                xf: Affine2D.translation(80, 32),
+                size: const Size2D(24, 24),
+              ),
+            ],
+          ),
+          CoreServices(textMeasurer: text),
+        );
+
+        Future<ui.Color> pixel(FlutterSceneFrame frame) async {
+          final recorder = ui.PictureRecorder();
+          renderer.paintFrame(ui.Canvas(recorder), frame);
+          final picture = recorder.endRecording();
+          try {
+            final image = await picture.toImage(64, 64);
+            try {
+              final data = (await image.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              ))!;
+              final offset = (32 * 64 + 32) * 4;
+              return ui.Color.fromARGB(
+                data.getUint8(offset + 3),
+                data.getUint8(offset),
+                data.getUint8(offset + 1),
+                data.getUint8(offset + 2),
+              );
+            } finally {
+              image.dispose();
+            }
+          } finally {
+            picture.dispose();
+          }
+        }
+
+        final old = (await pool.prepareFrame(
+          evaluation('asset:assets/old.png'),
+        ))!;
+        addTearDown(old.dispose);
+        final oldImage = old.images['image-0']!;
+        expect(old.images['image-1'], same(oldImage));
+        expect(() => old.images.clear(), throwsUnsupportedError);
+        expect(await pixel(old), const ui.Color(0xFFFF0000));
+
+        final replacement = pool.prepareFrame(
+          evaluation('asset:assets/new.png'),
+        );
+        await started.future;
+        expect(first.debugDisposed, isTrue);
+        expect(oldImage.debugDisposed, isFalse);
+        expect(await pixel(old), const ui.Color(0xFFFF0000));
+
+        decoded.complete(second);
+        final next = (await replacement)!;
+        addTearDown(next.dispose);
+        expect(next.failures, isEmpty);
+        expect(await pixel(next), const ui.Color(0xFF0000FF));
+        expect(await pixel(old), const ui.Color(0xFFFF0000));
+
+        old.dispose();
+        old.dispose();
+        expect(oldImage.debugDisposed, isTrue);
+        expect(next.images['image-0']!.debugDisposed, isFalse);
+
+        pool.dispose();
+        expect(second.debugDisposed, isTrue);
+        expect(await pixel(next), const ui.Color(0xFF0000FF));
+      },
+    );
+
+    test('ready frames return synchronously and share decoded pixels', () async {
+      final decoded = await _createImage();
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) async {
+          calls++;
+          return decoded;
+        },
+      );
+      final text = FlutterTextPipeline();
+      addTearDown(pool.dispose);
+      addTearDown(text.dispose);
+      final scene = _sceneWithImages(['asset:assets/shared.png']);
+      await pool.preloadScene(scene);
+
+      final resized = scene.copyWith(
+        children: const [
+          Node.image(
+            id: 'image-0',
+            assetId: 'asset-0',
+            size: Size2D(150, 100),
+          ),
+        ],
+      );
+      final evaluation = evaluateScene(
+        resized,
+        CoreServices(textMeasurer: text),
+      );
+      final result = pool.prepareFrame(evaluation);
+      expect(result, isA<FlutterSceneFrame>());
+      final frame = result as FlutterSceneFrame;
+      addTearDown(frame.dispose);
+      expect(frame.evaluation, same(evaluation));
+      expect(calls, 1);
+      expect(frame.images['image-0'], isNot(same(decoded)));
+      frame.dispose();
+      expect(decoded.debugDisposed, isFalse);
+    });
+
+    test('only the latest frame uses a shared pending acquisition', () async {
+      final image = await _createImage();
+      final started = Completer<void>();
+      final decoded = Completer<ui.Image?>();
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) {
+          calls++;
+          started.complete();
+          return decoded.future;
+        },
+      );
+      final text = FlutterTextPipeline();
+      addTearDown(pool.dispose);
+      addTearDown(text.dispose);
+      final services = CoreServices(textMeasurer: text);
+      final scene = _sceneWithImages(['asset:assets/shared.png']);
+      final first = pool.prepareFrame(evaluateScene(scene, services));
+      await started.future;
+
+      final resized = scene.copyWith(
+        children: const [
+          Node.image(
+            id: 'image-0',
+            assetId: 'asset-0',
+            size: Size2D(200, 150),
+          ),
+        ],
+      );
+      final evaluation = evaluateScene(resized, services);
+      final latest = pool.prepareFrame(evaluation);
+      decoded.complete(image);
+
+      expect(await first, isNull);
+      final frame = (await latest)!;
+      addTearDown(frame.dispose);
+      expect(frame.evaluation, same(evaluation));
+      expect(calls, 1);
+    });
+  });
+
   group('FlutterImagePool resolver boundaries', () {
     test('passes original logical source refs to resolver unchanged', () async {
       final requestedBatches = <List<String>>[];

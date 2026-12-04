@@ -1,5 +1,6 @@
 // Path: packages/canvas_renderer_flutter/lib/src/images/flutter_image_pool.dart
 
+import 'dart:async';
 import 'dart:collection';
 import 'dart:ui' as ui;
 
@@ -47,7 +48,64 @@ final class FlutterImageLoadFailure {
       '${cause == null ? '' : ' (${cause.runtimeType})'}';
 }
 
+/// An evaluated scene and the decoded images required to paint it.
+///
+/// Each frame owns independent image handles that share the pool's decoded
+/// pixel data. It remains paintable while another scene is loading, even if
+/// the pool replaces or releases its own handles. Dispose the frame once no
+/// painter will use it again.
+final class FlutterSceneFrame {
+  FlutterSceneFrame._(
+    this.evaluation,
+    Map<ElementId, ui.Image?> sourceImages,
+    this.failures,
+  ) : images = _retainImages(sourceImages);
+
+  final SceneEvaluation evaluation;
+  final Map<ElementId, ui.Image?> images;
+  final List<FlutterImageLoadFailure> failures;
+
+  bool _disposed = false;
+
+  static Map<ElementId, ui.Image?> _retainImages(
+    Map<ElementId, ui.Image?> sourceImages,
+  ) {
+    final retained = HashMap<ui.Image, ui.Image>.identity();
+    try {
+      return Map<ElementId, ui.Image?>.unmodifiable({
+        for (final entry in sourceImages.entries)
+          if (entry.value != null)
+            entry.key: retained.putIfAbsent(
+              entry.value!,
+              () => entry.value!.clone(),
+            ),
+      });
+    } catch (_) {
+      for (final image in retained.values) {
+        image.dispose();
+      }
+      rethrow;
+    }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+
+    final retained = HashSet<ui.Image>.identity()
+      ..addAll(images.values.whereType<ui.Image>());
+    for (final image in retained) {
+      image.dispose();
+    }
+  }
+}
+
 typedef _RasterRequest = ({String sourceRef, int? width, int? height});
+
+typedef _ImagePreload = ({
+  int generation,
+  Future<List<FlutterImageLoadFailure>>? pending,
+});
 
 /// Owns all Flutter image state associated with one editor/rendering surface.
 ///
@@ -71,6 +129,8 @@ class FlutterImagePool {
   /// Live, read-only view of the currently decoded images.
   ///
   /// Consumers that retain this map continue to observe later pool updates.
+  /// Use [prepareFrame] when a displayed evaluation needs to remain paintable
+  /// while a replacement evaluation is prepared.
   late final Map<ElementId, ui.Image?> images =
       UnmodifiableMapView<ElementId, ui.Image?>(_images);
 
@@ -82,6 +142,7 @@ class FlutterImagePool {
   ValueListenable<int> get revision => _revision;
 
   int _preloadGeneration = 0;
+  int _frameGeneration = 0;
 
   ({
     Map<ElementId, _RasterRequest> requests,
@@ -322,7 +383,64 @@ class FlutterImagePool {
     int? targetW,
     int? targetH,
   }) async {
-    if (_disposed) return const [];
+    final preload = _startPreload(
+      scene,
+      authoredScene: authoredScene,
+      targetW: targetW,
+      targetH: targetH,
+    );
+    final pending = preload.pending;
+    if (pending == null) return const [];
+    return pending;
+  }
+
+  /// Prepares a self-contained frame for atomic scene replacement.
+  ///
+  /// Returns synchronously when the required images are already available.
+  /// Otherwise the current displayed frame remains valid while the returned
+  /// future is pending. The caller owns the returned frame and must dispose
+  /// it when it is superseded or abandoned.
+  ///
+  /// Only the latest frame request can complete with a frame. Superseded or
+  /// disposed requests return null. Resource failures accompany the frame so
+  /// the caller can decide whether to publish a partially loaded scene.
+  FutureOr<FlutterSceneFrame?> prepareFrame(
+    SceneEvaluation evaluation, {
+    CanvasSceneDocument? authoredScene,
+    int? targetW,
+    int? targetH,
+  }) {
+    final frameGeneration = ++_frameGeneration;
+    final preload = _startPreload(
+      evaluation.scene,
+      authoredScene: authoredScene,
+      targetW: targetW,
+      targetH: targetH,
+    );
+
+    FlutterSceneFrame? retainFrame(List<FlutterImageLoadFailure> failures) {
+      if (frameGeneration != _frameGeneration ||
+          !_isCurrentPreloadRequest(preload.generation)) {
+        return null;
+      }
+
+      return FlutterSceneFrame._(evaluation, _images, failures);
+    }
+
+    final pending = preload.pending;
+    if (pending == null) return retainFrame(const []);
+    return pending.then(retainFrame);
+  }
+
+  _ImagePreload _startPreload(
+    CanvasSceneDocument scene, {
+    required CanvasSceneDocument? authoredScene,
+    required int? targetW,
+    required int? targetH,
+  }) {
+    if (_disposed) {
+      return (generation: _preloadGeneration, pending: null);
+    }
 
     requireCanvasSceneIntegrity(scene);
     if (authoredScene != null && !identical(authoredScene, scene)) {
@@ -348,18 +466,20 @@ class FlutterImagePool {
     if (pending != null &&
         mapEquals(pending.requests, requests) &&
         setEquals(pending.owned, owned)) {
-      return pending.future;
+      return (generation: _preloadGeneration, pending: pending.future);
     }
 
     final generation = ++_preloadGeneration;
     _pendingPreload = null;
     _reconcilePaintImages(requests, owned);
-    if (!_isCurrentPreloadRequest(generation)) return const [];
+    if (!_isCurrentPreloadRequest(generation)) {
+      return (generation: generation, pending: null);
+    }
 
     final missing = elementsByRequest.entries
         .where((entry) => !_resources.containsKey(entry.key))
         .toList();
-    if (missing.isEmpty) return const [];
+    if (missing.isEmpty) return (generation: generation, pending: null);
 
     final future = _loadMissing(missing, owned, generation).whenComplete(() {
       if (_isCurrentPreloadRequest(generation)) _pendingPreload = null;
@@ -367,7 +487,7 @@ class FlutterImagePool {
     if (_isCurrentPreloadRequest(generation)) {
       _pendingPreload = (requests: requests, owned: owned, future: future);
     }
-    return future;
+    return (generation: generation, pending: future);
   }
 
   Future<List<FlutterImageLoadFailure>> _loadMissing(

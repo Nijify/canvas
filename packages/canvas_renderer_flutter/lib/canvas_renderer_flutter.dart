@@ -63,7 +63,8 @@ export 'src/images/flutter_image_pool.dart'
         FlutterImageDecoder,
         FlutterImageLoadFailure,
         FlutterImageLoadPhase,
-        FlutterImagePool;
+        FlutterImagePool,
+        FlutterSceneFrame;
 
 // ============================================================================
 // 6) Gradients (adapter)
