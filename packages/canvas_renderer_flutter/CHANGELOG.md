@@ -1,3 +1,19 @@
+## 0.20.0
+
+- **Breaking:** decoded images are reused by logical source reference and decode
+  size. Resolvers are called only for missing resources. When content changes
+  under an existing reference, use `FlutterImagePool.invalidateSources()` and
+  provide a versioned renderable source when the provider caches content.
+- Share decoded images across elements and equivalent pending acquisitions.
+  Retain authored image resources across visibility changes using the
+  `authoredScene` argument to `preloadScene()`.
+- Preserve usable same-source rasters during failed decode-size changes while
+  reporting acquisition failures.
+- Add `FlutterSceneFrame`, `FlutterImagePool.prepareFrame()` and
+  `CanvasRenderer.paintFrame()` for resource-safe frame replacement.
+  Ready resources produce frames synchronously. Retained frames own independent
+  image handles and must be disposed when released.
+
 ## 0.19.0
 
 - Add a runnable Flutter renderer example with shared text measurement/painting

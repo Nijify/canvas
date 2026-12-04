@@ -12,7 +12,6 @@ import 'package:canvas_editor_flutter/src/editor_surface_features.dart';
 import 'package:canvas_editor_flutter/src/editor_shell_config.dart';
 import 'package:canvas_editor_flutter/src/presentation/viewport/editor_camera_controller.dart';
 import 'package:canvas_editor_flutter/src/canvas_runtime_resources.dart';
-import 'package:canvas_editor_flutter/src/runtime/editor_asset_coordinator.dart';
 import 'package:canvas_editor_flutter/src/runtime/editor_runtime.dart';
 import 'package:canvas_editor_flutter/src/interaction/selection_controllers.dart';
 import 'package:canvas_editor_flutter/src/presentation/layers/scene_object_tree.dart'
@@ -25,6 +24,7 @@ import 'package:canvas_editor_flutter/src/presentation/actions/base_add_actions.
 import 'package:canvas_editor_flutter/src/presentation/actions/editor_action_sets.dart'
     show coreEditorActions;
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -121,7 +121,7 @@ class _CanvasEditorSurfaceState<TSourceDocument>
   late final VoidCallback _renderListener;
   late final VoidCallback _documentListener;
 
-  CanvasSceneDocument? _lastAssetScene;
+  Set<String>? _requestedFontFamilies;
   bool _isDisposing = false;
 
   // Latest viewport size reported by CanvasViewport (screen px).
@@ -146,13 +146,6 @@ class _CanvasEditorSurfaceState<TSourceDocument>
     fallbackFontFamilies: _assets.fonts.fallbackFontFamilies,
   );
 
-  late final EditorAssetCoordinator _assetCoordinator = EditorAssetCoordinator(
-    assets: _assets,
-    pool: _pool,
-    targetW: 2048,
-    targetH: 2048,
-  );
-
   late final CoreServices services = CoreServices(
     textMeasurer: _textPipeline,
     icons: _assets.icons,
@@ -174,23 +167,34 @@ class _CanvasEditorSurfaceState<TSourceDocument>
   }
 
   void _ensureAssetsForScene(CanvasSceneDocument scene) {
-    if (identical(_lastAssetScene, scene) || _lastAssetScene == scene) {
-      return;
-    }
+    // The pool owns image requirements, pending work and decoded resources.
+    unawaited(
+      _pool.preloadScene(
+        scene,
+        authoredScene: _runtime.baseDocument,
+        targetW: 2048,
+        targetH: 2048,
+      ),
+    );
 
-    _lastAssetScene = scene;
+    final families = collectSceneFontFamilies(
+      scene,
+      fallbackFontFamilies: _assets.fonts.fallbackFontFamilies,
+    ).toSet();
+    if (setEquals(_requestedFontFamilies, families)) return;
+    _requestedFontFamilies = families;
 
     unawaited(() async {
-      final fontsChanged = await _assetCoordinator.ensureForScene(scene);
-
-      if (_isDisposing) {
-        return;
-      }
-
-      // Font registration changes Flutter text layout globally, even when the
-      // asset request that loaded the fonts is no longer the latest request.
-      if (fontsChanged) {
-        _invalidateFontLayouts();
+      try {
+        final fontsChanged = await _assets.fonts.ensureLoaded(families);
+        // Font registration changes Flutter text layout globally, even if a
+        // newer scene has been published while the request was pending.
+        if (fontsChanged) _invalidateFontLayouts();
+      } catch (_) {
+        if (identical(_requestedFontFamilies, families)) {
+          _requestedFontFamilies = null;
+        }
+        rethrow;
       }
     }());
   }
@@ -388,7 +392,6 @@ class _CanvasEditorSurfaceState<TSourceDocument>
     _camera.dispose();
     _selectionController.dispose();
 
-    _assetCoordinator.dispose();
     _pool.dispose();
     _textPipeline.dispose();
 

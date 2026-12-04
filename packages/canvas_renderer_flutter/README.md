@@ -4,7 +4,7 @@
 
 ## Features
 
-- `CanvasRenderer` for painting a `SceneEvaluation` onto a Flutter `Canvas`.
+- `CanvasRenderer` for painting a `SceneEvaluation` or a retained `FlutterSceneFrame` onto a Flutter `Canvas`.
 - `FlutterTextPipeline` for Flutter text measurement, painting, caching, and lifecycle ownership.
 - `FlutterImagePool` for decoded raster ownership, repaint notifications, stale-request protection, and image disposal.
 - `FlutterFontLoader` for host-controlled font availability, with `BundledFlutterFontLoader` for bundled assets.
@@ -100,13 +100,42 @@ await imagePool.preloadScene(
 
 `CanvasImageAssetResolver` receives opaque logical `sourceRef` values from the canvas document. Resolver maps are keyed by the exact input refs.
 
-`resolveSources()` returns host-renderable runtime references. They may be temporary or rotating values such as signed URLs or blob URLs, so `FlutterImagePool` resolves active logical refs again for each preload operation instead of treating resolved outputs as persistent identity.
+Logical source references identify stable content until invalidated. `FlutterImagePool` shares decoded images by logical source and decode dimensions, and resolves only missing resources. Temporary or rotating access URLs are used to acquire pixels. Equivalent resource requests share an in-flight acquisition.
+
+When content changes under an existing logical reference, call `imagePool.invalidateSources([sourceRef])` before the next preload. Supply a versioned renderable source when Flutter's image provider caches that content.
 
 Every `CanvasImageAsset` already contains finite positive natural dimensions. The pool uses them to select decode sizes without querying metadata. Hosts use `resolveIntrinsicSizes()` during import or explicit historical upgrades before constructing a scene asset.
 
 `revision` reports paint-only decoded raster changes. Image loading does not invalidate layout.
 
-Dispose a pool when its rendering surface or render operation ends. The pool owns and disposes decoded `ui.Image` handles retained by it, including replaced, removed, stale, and late-arriving images.
+The asset registry determines which decoded resources remain owned by a surface. If a prepared scene omits hidden content, pass the authored scene as `authoredScene` to retain its decoded resources. Hidden resources are acquired only when required for painting.
+
+Dispose a pool when its rendering surface or render operation ends. The pool owns and disposes decoded `ui.Image` handles retained by it, including unowned, stale, and late-arriving images.
+
+### Replacing a displayed scene
+
+For a preview that keeps painting its current scene while preparing a replacement, use `prepareFrame()`:
+
+```dart
+final candidate = imagePool.prepareFrame(
+  evaluation,
+  authoredScene: document,
+  targetW: 2048,
+  targetH: 2048,
+);
+```
+
+The result is a `FutureOr<FlutterSceneFrame?>`. Ready resources produce a frame synchronously. Missing resources are acquired asynchronously, and superseded requests return null. Resource failures accompany the frame, so the caller may retain the previous frame when preparation fails.
+
+Each frame owns image handles that share the pool's decoded pixel data. It pairs those handles with its evaluation. A renderer can paint the frame directly:
+
+```dart
+renderer.paintFrame(canvas, displayedFrame);
+```
+
+Publish the replacement as one frame and dispose the previous frame once no painter can use it again. Dispose abandoned frames and the current frame at surface teardown. A retained frame remains valid even when the pool changes or releases its own handles.
+
+For interactive surfaces that publish document changes immediately and repaint as images arrive, continue using the live `images` map and `revision`.
 
 ### Image-loading results
 

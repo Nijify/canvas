@@ -7,6 +7,8 @@ import 'package:canvas_renderer_flutter/src/flutter_linear_shader.dart';
 import 'package:canvas_renderer_flutter/src/flutter_mappers.dart';
 import 'package:canvas_renderer_flutter/src/flutter_text_pipeline.dart';
 import 'package:canvas_renderer_flutter/src/flutter_source_underlay_renderer.dart';
+import 'package:canvas_renderer_flutter/src/images/flutter_image_pool.dart'
+    show FlutterSceneFrame;
 
 enum MissingImageBehavior { placeholder, skip }
 
@@ -51,6 +53,19 @@ class CanvasRenderer {
 
   /// Paints the evaluated scene in computed paint order.
   void paintScene(ui.Canvas canvas, SceneEvaluation evaluation) {
+    _paintScene(canvas, evaluation, images);
+  }
+
+  /// Paints an evaluated scene with the resources retained for that frame.
+  void paintFrame(ui.Canvas canvas, FlutterSceneFrame frame) {
+    _paintScene(canvas, frame.evaluation, frame.images);
+  }
+
+  void _paintScene(
+    ui.Canvas canvas,
+    SceneEvaluation evaluation,
+    Map<ElementId, ui.Image?> frameImages,
+  ) {
     final scene = evaluation.scene;
     final computed = evaluation.computed;
     final artboard = ui.Size(scene.artboardSize.w, scene.artboardSize.h);
@@ -118,7 +133,7 @@ class CanvasRenderer {
             if (placement != null) {
               _drawImage(
                 canvas,
-                id,
+                frameImages[id],
                 placement.src,
                 placement.dst,
                 scene.assets[node.assetId]!.intrinsicSize,
@@ -142,12 +157,11 @@ class CanvasRenderer {
 
   void _drawImage(
     ui.Canvas canvas,
-    ElementId id,
+    ui.Image? image,
     Rect2D src,
     Rect2D dst,
     Size2D sourceSize,
   ) {
-    final image = images[id];
     final destination = dst.toUi;
     if (image == null) {
       if (options.missingImageBehavior == MissingImageBehavior.placeholder) {
