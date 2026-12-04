@@ -49,10 +49,9 @@ final class FlutterImageLoadFailure {
 typedef _RasterRequest = ({String sourceRef, int? width, int? height});
 
 class _DecodedRaster {
-  const _DecodedRaster(this.request, this.renderableSource, this.image);
+  const _DecodedRaster(this.request, this.image);
 
   final _RasterRequest request;
-  final String renderableSource;
   final ui.Image image;
 }
 
@@ -244,7 +243,31 @@ class FlutterImagePool {
     _replaceResourceRefs(next);
   }
 
+  /// Releases decoded resources for changed logical image sources.
+  ///
+  /// Call this before preloading a scene when content changes under an
+  /// existing logical reference. The resolver must provide a versioned
+  /// renderable source if the underlying Flutter provider caches the content.
+  /// Any outstanding preload is superseded; the next preload retries missing
+  /// resources using the current resolver.
+  void invalidateSources(Iterable<String> sourceRefs) {
+    if (_disposed) return;
+    final refs = sourceRefs.map((ref) => ref.trim()).toSet();
+    if (refs.isEmpty) return;
+
+    _preloadGeneration++;
+    _replaceResourceRefs({
+      for (final entry in _resourceRefs.entries)
+        if (!refs.contains(entry.value.request.sourceRef))
+          entry.key: entry.value,
+    });
+  }
+
   /// Decodes raster images for painting.
+  ///
+  /// Logical source references identify stable content until invalidated.
+  /// Ready resources with matching decode dimensions are reused without
+  /// resolving their access URLs again.
   ///
   /// Returns immutable, operation-local failures without making interactive
   /// loading strict. Superseded or disposed operations return an empty list.
@@ -277,16 +300,23 @@ class FlutterImagePool {
     _reconcileResourceRefs(requests);
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
+    final missing = elementsByRequest.entries
+        .where(
+          (entry) => _resourceRefs[entry.value.first]?.request != entry.key,
+        )
+        .toList();
+    if (missing.isEmpty) return const [];
+
     final failures = <FlutterImageLoadFailure>[];
     final renderableSourceByRef = await _resolveRenderableSources(
-      requests.values.map((request) => request.sourceRef).toSet(),
+      missing.map((entry) => entry.key.sourceRef).toSet(),
       failures,
     );
 
     if (!_isCurrentPreloadRequest(generation)) return const [];
 
     final decodeFailures = await Future.wait<FlutterImageLoadFailure?>([
-      for (final entry in elementsByRequest.entries)
+      for (final entry in missing)
         _preloadRaster(
           entry.key,
           entry.value,
@@ -312,13 +342,6 @@ class FlutterImagePool {
     // When a host resolver is installed, a missing result is authoritative.
     if (renderableSource == null || renderableSource.isEmpty) {
       _setResourceRefs(ids, null);
-      return null;
-    }
-
-    final existing = _resourceRefs[ids.first];
-    if (existing != null &&
-        existing.request == request &&
-        existing.renderableSource == renderableSource) {
       return null;
     }
 
@@ -349,7 +372,7 @@ class FlutterImagePool {
         );
       }
 
-      _setResourceRefs(ids, _DecodedRaster(request, renderableSource, decoded));
+      _setResourceRefs(ids, _DecodedRaster(request, decoded));
       return null;
     } catch (error, stackTrace) {
       if (!_isCurrentPreloadRequest(generation)) {

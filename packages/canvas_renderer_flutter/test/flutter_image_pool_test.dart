@@ -681,7 +681,7 @@ void main() {
       },
     );
 
-    test('resolves active logical refs again on every preload', () async {
+    test('reuses ready resources without resolving sources again', () async {
       final decoded = await _createImage();
 
       var sourceCalls = 0;
@@ -706,21 +706,24 @@ void main() {
       final scene = _sceneWithImages(['media:rotating']);
 
       await pool.preloadScene(scene);
-      await pool.preloadScene(scene);
-
-      expect(
-        sourceCalls,
-        2,
-        reason:
-            'Renderable source freshness belongs to the resolver, so each '
-            'preload must resolve the active logical source refs again.',
+      final resized = scene.copyWith(
+        children: const [
+          Node.image(
+            id: 'image-0',
+            assetId: 'asset-0',
+            size: Size2D(150, 100),
+          ),
+        ],
       );
+      await pool.preloadScene(resized);
+
+      expect(sourceCalls, 1);
 
       expect(
         decoderCalls,
         1,
         reason:
-            'An unchanged resolved source and decode size should reuse the '
+            'An unchanged logical source and decode size should reuse the '
             'existing decoded raster.',
       );
 
@@ -731,7 +734,38 @@ void main() {
       expect(decoded.debugDisposed, isTrue);
     });
 
-    test('rotating renderable source triggers a new decode', () async {
+    test('only missing resources need source resolution', () async {
+      final first = await _createImage();
+      final second = await _createImage();
+      final batches = <List<String>>[];
+      var decoderCalls = 0;
+      final pool = FlutterImagePool(
+        resolver: _TestImageAssetResolver(
+          resolveSourcesCallback: (refs) async {
+            batches.add(refs);
+            return {
+              for (final ref in refs) ref: 'asset:assets/$ref.png',
+            };
+          },
+        ),
+        decoder: (_) async => decoderCalls++ == 0 ? first : second,
+      );
+      addTearDown(pool.dispose);
+
+      await pool.preloadScene(_sceneWithImages(['one']));
+      await pool.preloadScene(_sceneWithImages(['one', 'two']));
+      expect(batches, [['one'], ['two']]);
+      expect(pool.images['image-0'], same(first));
+      expect(pool.images['image-1'], same(second));
+
+      pool.invalidateSources(['one']);
+      expect(first.debugDisposed, isTrue);
+      expect(second.debugDisposed, isFalse);
+      expect(pool.images['image-0'], isNull);
+      expect(pool.images['image-1'], same(second));
+    });
+
+    test('explicit source invalidation triggers a new decode', () async {
       final first = await _createImage(color: 0xFFFF0000);
 
       final second = await _createImage(color: 0xFF00FF00);
@@ -765,7 +799,15 @@ void main() {
       expect(identical(pool.images['image-0'], first), isTrue);
 
       await pool.preloadScene(scene);
+      expect(sourceCalls, 1);
+      expect(decoderCalls, 1);
+      expect(pool.images['image-0'], same(first));
 
+      pool.invalidateSources(['media:rotating']);
+      expect(first.debugDisposed, isTrue);
+      expect(pool.images, isEmpty);
+
+      await pool.preloadScene(scene);
       expect(sourceCalls, 2);
       expect(decoderCalls, 2);
 
@@ -778,6 +820,37 @@ void main() {
       pool.dispose();
 
       expect(second.debugDisposed, isTrue);
+    });
+
+    test('invalidation supersedes a pending decode', () async {
+      final stale = await _createImage();
+      final latest = await _createImage();
+      final started = Completer<void>();
+      final pending = Completer<ui.Image?>();
+      var calls = 0;
+      final pool = FlutterImagePool(
+        decoder: (_) {
+          if (calls++ == 0) {
+            started.complete();
+            return pending.future;
+          }
+          return Future.value(latest);
+        },
+      );
+      addTearDown(pool.dispose);
+      const source = 'asset:assets/shared.png';
+      final scene = _sceneWithImages([source]);
+
+      final obsolete = pool.preloadScene(scene);
+      await started.future;
+      pool.invalidateSources([source]);
+      await pool.preloadScene(scene);
+
+      pending.complete(stale);
+      expect(await obsolete, isEmpty);
+      expect(stale.debugDisposed, isTrue);
+      expect(pool.images['image-0'], same(latest));
+      expect(latest.debugDisposed, isFalse);
     });
 
     test(
