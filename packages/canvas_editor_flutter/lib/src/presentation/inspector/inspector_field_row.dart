@@ -26,18 +26,8 @@ class InspectorFieldRow<T> extends StatefulWidget {
 }
 
 class _InspectorFieldRowState<T> extends State<InspectorFieldRow<T>> {
-  _Debouncer? _debouncer;
+  Timer? _closeTimer;
   VoidCallback? _endSession;
-
-  bool _closingScheduled = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.spec.commitMode == CommitMode.debounced) {
-      _debouncer = _Debouncer(widget.spec.debounce);
-    }
-  }
 
   @override
   void didUpdateWidget(covariant InspectorFieldRow<T> oldWidget) {
@@ -53,20 +43,13 @@ class _InspectorFieldRowState<T> extends State<InspectorFieldRow<T>> {
         oldWidget.controller != widget.controller;
 
     if (specChanged || identityChanged) {
-      _closeEditSession();
-
-      _debouncer?.dispose();
-      _debouncer = null;
-      if (widget.spec.commitMode == CommitMode.debounced) {
-        _debouncer = _Debouncer(widget.spec.debounce);
-      }
+      _closeEditSession(afterFrame: true);
     }
   }
 
   @override
   void dispose() {
-    _flushDebounceAndEnd();
-    _debouncer?.dispose();
+    _closeEditSession(afterFrame: true);
     super.dispose();
   }
 
@@ -74,112 +57,56 @@ class _InspectorFieldRowState<T> extends State<InspectorFieldRow<T>> {
     _endSession ??= widget.controller.beginEditSession();
   }
 
-  void _closeEditSession() {
-    _debouncer?.cancel();
+  void _closeEditSession({bool afterFrame = false}) {
+    _closeTimer?.cancel();
+    _closeTimer = null;
 
     final endSession = _endSession;
     if (endSession == null) return;
-
     _endSession = null;
-    endSession();
-  }
 
-  void _scheduleCloseIfNeeded(bool enabledNow) {
-    if (enabledNow) return;
-    if (_endSession == null) return;
-    if (_closingScheduled) return;
-
-    _closingScheduled = true;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _closingScheduled = false;
-      if (!mounted) return;
-
-      _closeEditSession();
-    });
-  }
-
-  void _commitImmediate(T next) {
-    widget.controller.commitField<T>(widget.nodeId, widget.spec.fieldKey, next);
-  }
-
-  void _commitDebounced(T next) {
-    _openEditSession();
-
-    widget.controller.commitField<T>(widget.nodeId, widget.spec.fieldKey, next);
-
-    _debouncer!.run(() {
-      if (!mounted) return;
-      _closeEditSession();
-    });
-  }
-
-  void _flushDebounceAndEnd() {
-    _debouncer?.flush();
-
-    if (_endSession != null) {
-      _closeEditSession();
+    // Closing can rebuild the toolbar. During a rebuild or unmount, defer
+    // only the captured session's callback.
+    if (afterFrame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => endSession());
+    } else {
+      endSession();
     }
-  }
-
-  void _dragBegin() => _openEditSession();
-
-  void _dragEnd() => _flushDebounceAndEnd();
-
-  void _commitDrag(T next) {
-    _openEditSession();
-    widget.controller.commitField<T>(widget.nodeId, widget.spec.fieldKey, next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final st = widget.controller.getField<T>(
-      widget.nodeId,
-      widget.spec.fieldKey,
-    );
-
-    final disabledHint = st.disabledReason;
+    final spec = widget.spec;
+    final state = widget.controller.getField<T>(widget.nodeId, spec.fieldKey);
+    final disabledHint = state.disabledReason;
     final enabled = disabledHint == null;
+    final grouped = spec.commitMode != CommitMode.immediate;
+    final drag = spec.commitMode == CommitMode.dragTxn;
 
-    _scheduleCloseIfNeeded(enabled);
-
-    void Function()? flushCb() {
-      return switch (widget.spec.commitMode) {
-        CommitMode.debounced => _flushDebounceAndEnd,
-        CommitMode.dragTxn => _dragEnd,
-        CommitMode.immediate => null,
-      };
-    }
+    if (!enabled) _closeEditSession(afterFrame: true);
 
     void onCommit(T next) {
       if (!enabled) return;
-
-      switch (widget.spec.commitMode) {
-        case CommitMode.immediate:
-          _commitImmediate(next);
-          break;
-        case CommitMode.debounced:
-          _commitDebounced(next);
-          break;
-        case CommitMode.dragTxn:
-          _commitDrag(next);
-          break;
+      if (grouped) _openEditSession();
+      if (spec.commitMode == CommitMode.debounced) {
+        _closeTimer?.cancel();
+        _closeTimer = Timer(spec.debounce, _closeEditSession);
       }
+
+      widget.controller.commitField<T>(widget.nodeId, spec.fieldKey, next);
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        widget.spec.control(
+        spec.control(
           context,
           enabled: enabled,
-          value: st.value,
+          value: state.value,
           commit: onCommit,
-          begin: widget.spec.commitMode == CommitMode.dragTxn
-              ? _dragBegin
-              : null,
-          end: widget.spec.commitMode == CommitMode.dragTxn ? _dragEnd : null,
-          flush: flushCb(),
+          begin: drag ? _openEditSession : null,
+          end: drag ? _closeEditSession : null,
+          flush: grouped ? _closeEditSession : null,
         ),
 
         if (disabledHint != null) ...[
@@ -189,41 +116,4 @@ class _InspectorFieldRowState<T> extends State<InspectorFieldRow<T>> {
       ],
     );
   }
-}
-
-class _Debouncer {
-  _Debouncer(this.delay);
-
-  final Duration delay;
-  Timer? _timer;
-  void Function()? _pending;
-
-  bool get hasPending => _timer != null;
-
-  void run(void Function() action) {
-    _pending = action;
-    _timer?.cancel();
-    _timer = Timer(delay, () {
-      _timer = null;
-      final fn = _pending;
-      _pending = null;
-      fn?.call();
-    });
-  }
-
-  void flush() {
-    _timer?.cancel();
-    _timer = null;
-    final fn = _pending;
-    _pending = null;
-    fn?.call();
-  }
-
-  void cancel() {
-    _timer?.cancel();
-    _timer = null;
-    _pending = null;
-  }
-
-  void dispose() => cancel();
 }

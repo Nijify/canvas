@@ -641,10 +641,12 @@ void main() {
     editor.selection.selectItem('a');
     await tester.pump();
     await tester.enterText(field, 'Edited');
-    await tester.pump(const Duration(seconds: 1));
+    expect(editor.controller.canUndo.value, isFalse);
 
+    // Replacing a focused field must close its pending edit during this frame.
     editor.selection.selectItem('b');
     await tester.pump();
+    expect(editor.controller.canUndo.value, isTrue);
     await tester.showKeyboard(field);
     expect(
       find.descendant(of: field, matching: find.text('Second')),
