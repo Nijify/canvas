@@ -1,3 +1,15 @@
+## 0.26.0
+
+- Make undo and redo transitions atomic, preserving document and history state
+  when scene preparation fails.
+- Disable canvas undo and redo during active edit sessions.
+- Require an active edit session for `updateTransform`. Calls outside a session
+  throw `StateError`.
+- Preserve current gradient stops and geometry when editing colors or angles,
+  and prevent stale controls from restoring replaced gradients.
+- Respect native text undo and redo shortcuts in focused inspector fields.
+- Simplify history ownership and debounced edit sessions.
+
 ## 0.25.0
 
 - **Breaking:** require `canvas_renderer_flutter ^0.20.0`.
