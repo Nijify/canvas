@@ -96,10 +96,9 @@ class CanvasEditorSurface<TSourceDocument> extends StatefulWidget {
 class _CanvasEditorSurfaceState<TSourceDocument>
     extends State<CanvasEditorSurface<TSourceDocument>> {
   late final CanvasRuntimeResources _sessionResources;
-  CanvasRuntimeResources get _assets => _sessionResources;
 
   late final FlutterImagePool _pool = FlutterImagePool(
-    resolver: _assets.images,
+    resolver: _sessionResources.images,
   );
 
   late final EditorRuntime<TSourceDocument> _runtime;
@@ -143,12 +142,12 @@ class _CanvasEditorSurfaceState<TSourceDocument>
   // Editor is long-lived; give text cache room but keep it bounded.
   late final _textPipeline = FlutterTextPipeline(
     maxEntries: 8192,
-    fallbackFontFamilies: _assets.fonts.fallbackFontFamilies,
+    fallbackFontFamilies: _sessionResources.fonts.fallbackFontFamilies,
   );
 
   late final CoreServices services = CoreServices(
     textMeasurer: _textPipeline,
-    icons: _assets.icons,
+    icons: _sessionResources.icons,
   );
 
   late final CanvasRenderer renderer = CanvasRenderer(
@@ -179,14 +178,16 @@ class _CanvasEditorSurfaceState<TSourceDocument>
 
     final families = collectSceneFontFamilies(
       scene,
-      fallbackFontFamilies: _assets.fonts.fallbackFontFamilies,
+      fallbackFontFamilies: _sessionResources.fonts.fallbackFontFamilies,
     ).toSet();
     if (setEquals(_requestedFontFamilies, families)) return;
     _requestedFontFamilies = families;
 
     unawaited(() async {
       try {
-        final fontsChanged = await _assets.fonts.ensureLoaded(families);
+        final fontsChanged = await _sessionResources.fonts.ensureLoaded(
+          families,
+        );
         // Font registration changes Flutter text layout globally, even if a
         // newer scene has been published while the request was pending.
         if (fontsChanged) _invalidateFontLayouts();
