@@ -434,9 +434,7 @@ void main() {
       final authored = _sceneWithImages(['asset:assets/hidden.png']);
 
       await pool.preloadScene(authored);
-      await pool.preloadScene(
-        authored.copyWith(children: const []),
-      );
+      await pool.preloadScene(authored.copyWith(children: const []));
       expect(pool.images, isEmpty);
       expect(image.debugDisposed, isFalse);
 
@@ -861,82 +859,88 @@ void main() {
       expect(displayed.debugDisposed, isFalse);
     });
 
-    test('invalidated and disposed pending frames release late images', () async {
-      final stale = await _createImage();
-      final late = await _createImage();
-      final started = [Completer<void>(), Completer<void>()];
-      final pending = [Completer<ui.Image?>(), Completer<ui.Image?>()];
-      var calls = 0;
-      final pool = FlutterImagePool(
-        decoder: (_) {
-          final index = calls++;
-          started[index].complete();
-          return pending[index].future;
-        },
-      );
-      final text = FlutterTextPipeline();
-      addTearDown(pool.dispose);
-      addTearDown(text.dispose);
-      const source = 'asset:assets/shared.png';
-      final evaluation = evaluateScene(
-        _sceneWithImages([source]),
-        CoreServices(textMeasurer: text),
-      );
+    test(
+      'invalidated and disposed pending frames release late images',
+      () async {
+        final stale = await _createImage();
+        final late = await _createImage();
+        final started = [Completer<void>(), Completer<void>()];
+        final pending = [Completer<ui.Image?>(), Completer<ui.Image?>()];
+        var calls = 0;
+        final pool = FlutterImagePool(
+          decoder: (_) {
+            final index = calls++;
+            started[index].complete();
+            return pending[index].future;
+          },
+        );
+        final text = FlutterTextPipeline();
+        addTearDown(pool.dispose);
+        addTearDown(text.dispose);
+        const source = 'asset:assets/shared.png';
+        final evaluation = evaluateScene(
+          _sceneWithImages([source]),
+          CoreServices(textMeasurer: text),
+        );
 
-      final obsolete = pool.prepareFrame(evaluation);
-      await started[0].future;
-      pool.invalidateSources([source]);
-      final replacement = pool.prepareFrame(evaluation);
-      await started[1].future;
+        final obsolete = pool.prepareFrame(evaluation);
+        await started[0].future;
+        pool.invalidateSources([source]);
+        final replacement = pool.prepareFrame(evaluation);
+        await started[1].future;
 
-      pending[0].complete(stale);
-      expect(await obsolete, isNull);
-      expect(stale.debugDisposed, isTrue);
+        pending[0].complete(stale);
+        expect(await obsolete, isNull);
+        expect(stale.debugDisposed, isTrue);
 
-      pool.dispose();
-      pending[1].complete(late);
-      expect(await replacement, isNull);
-      expect(late.debugDisposed, isTrue);
-    });
+        pool.dispose();
+        pending[1].complete(late);
+        expect(await replacement, isNull);
+        expect(late.debugDisposed, isTrue);
+      },
+    );
 
-    test('ready frames return synchronously and share decoded pixels', () async {
-      final decoded = await _createImage();
-      var calls = 0;
-      final pool = FlutterImagePool(
-        decoder: (_) async {
-          calls++;
-          return decoded;
-        },
-      );
-      final text = FlutterTextPipeline();
-      addTearDown(pool.dispose);
-      addTearDown(text.dispose);
-      final scene = _sceneWithImages(['asset:assets/shared.png']);
-      await pool.preloadScene(scene);
+    test(
+      'ready frames return synchronously and share decoded pixels',
+      () async {
+        final decoded = await _createImage();
+        var calls = 0;
+        final pool = FlutterImagePool(
+          decoder: (_) async {
+            calls++;
+            return decoded;
+          },
+        );
+        final text = FlutterTextPipeline();
+        addTearDown(pool.dispose);
+        addTearDown(text.dispose);
+        final scene = _sceneWithImages(['asset:assets/shared.png']);
+        await pool.preloadScene(scene);
 
-      final resized = scene.copyWith(
-        children: const [
-          Node.image(
-            id: 'image-0',
-            assetId: 'asset-0',
-            size: Size2D(150, 100),
-          ),
-        ],
-      );
-      final evaluation = evaluateScene(
-        resized,
-        CoreServices(textMeasurer: text),
-      );
-      final result = pool.prepareFrame(evaluation);
-      expect(result, isA<FlutterSceneFrame>());
-      final frame = result as FlutterSceneFrame;
-      addTearDown(frame.dispose);
-      expect(frame.evaluation, same(evaluation));
-      expect(calls, 1);
-      expect(frame.images['image-0'], isNot(same(decoded)));
-      frame.dispose();
-      expect(decoded.debugDisposed, isFalse);
-    });
+        final resized = scene.copyWith(
+          children: const [
+            Node.image(
+              id: 'image-0',
+              assetId: 'asset-0',
+              size: Size2D(150, 100),
+            ),
+          ],
+        );
+        final evaluation = evaluateScene(
+          resized,
+          CoreServices(textMeasurer: text),
+        );
+        final result = pool.prepareFrame(evaluation);
+        expect(result, isA<FlutterSceneFrame>());
+        final frame = result as FlutterSceneFrame;
+        addTearDown(frame.dispose);
+        expect(frame.evaluation, same(evaluation));
+        expect(calls, 1);
+        expect(frame.images['image-0'], isNot(same(decoded)));
+        frame.dispose();
+        expect(decoded.debugDisposed, isFalse);
+      },
+    );
 
     test('only the latest frame uses a shared pending acquisition', () async {
       final image = await _createImage();
@@ -960,11 +964,7 @@ void main() {
 
       final resized = scene.copyWith(
         children: const [
-          Node.image(
-            id: 'image-0',
-            assetId: 'asset-0',
-            size: Size2D(200, 150),
-          ),
+          Node.image(id: 'image-0', assetId: 'asset-0', size: Size2D(200, 150)),
         ],
       );
       final evaluation = evaluateScene(resized, services);
@@ -1071,11 +1071,7 @@ void main() {
       await pool.preloadScene(scene);
       final resized = scene.copyWith(
         children: const [
-          Node.image(
-            id: 'image-0',
-            assetId: 'asset-0',
-            size: Size2D(150, 100),
-          ),
+          Node.image(id: 'image-0', assetId: 'asset-0', size: Size2D(150, 100)),
         ],
       );
       await pool.preloadScene(resized);
@@ -1106,9 +1102,7 @@ void main() {
         resolver: _TestImageAssetResolver(
           resolveSourcesCallback: (refs) async {
             batches.add(refs);
-            return {
-              for (final ref in refs) ref: 'asset:assets/$ref.png',
-            };
+            return {for (final ref in refs) ref: 'asset:assets/$ref.png'};
           },
         ),
         decoder: (_) async => decoderCalls++ == 0 ? first : second,
@@ -1117,7 +1111,10 @@ void main() {
 
       await pool.preloadScene(_sceneWithImages(['one']));
       await pool.preloadScene(_sceneWithImages(['one', 'two']));
-      expect(batches, [['one'], ['two']]);
+      expect(batches, [
+        ['one'],
+        ['two'],
+      ]);
       expect(pool.images['image-0'], same(first));
       expect(pool.images['image-1'], same(second));
 
@@ -1209,11 +1206,7 @@ void main() {
       final scene = _sceneWithImages([source]);
       final resized = scene.copyWith(
         children: const [
-          Node.image(
-            id: 'image-0',
-            assetId: 'asset-0',
-            size: Size2D(150, 100),
-          ),
+          Node.image(id: 'image-0', assetId: 'asset-0', size: Size2D(150, 100)),
         ],
       );
 
