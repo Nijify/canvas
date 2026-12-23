@@ -380,6 +380,49 @@ void main() {
     },
   );
 
+  testWidgets('typing restarts the timer and submit closes the edit', (
+    tester,
+  ) async {
+    final runtime = _buildSceneRuntime();
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InspectorFieldRow<String>(
+            nodeId: 't1',
+            controller: runtime,
+            spec: textFieldSpec(
+              fieldKey: rt.CanvasFields.textContent,
+              title: 'Content',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final field = find.byType(TextFormField);
+    await tester.enterText(field, 'A');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(field, 'AB');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_textOf(runtime.sourceDocument), 'AB');
+    expect(runtime.canUndo.value, isFalse);
+
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(runtime.canUndo.value, isTrue);
+    await tester.enterText(field, 'ABC');
+    expect(runtime.canUndo.value, isFalse);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(runtime.canUndo.value, isTrue);
+
+    runtime.undo();
+    expect(_textOf(runtime.sourceDocument), 'AB');
+    runtime.undo();
+    expect(_textOf(runtime.sourceDocument), 'Original title');
+    expect(runtime.canUndo.value, isFalse);
+  });
+
   testWidgets(
     'source-only denial rebuild disables row and closes active edit session',
     (tester) async {

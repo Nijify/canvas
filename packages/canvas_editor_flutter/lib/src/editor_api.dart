@@ -166,6 +166,7 @@ abstract class EditorController {
 
   /// Opens a session that coalesces repeated mutations into one undo entry.
   ///
+  /// Undo and redo are disabled and ignored until the session closes.
   /// Returns an idempotent callback that closes the active session.
   VoidCallback beginEditSession();
 
@@ -175,6 +176,7 @@ abstract class EditorController {
 
   /// Replace local placement during an owned edit session.
   /// The caller calculates from its initial snapshot, not the current frame.
+  /// Throws [StateError] outside an edit session.
   void updateTransform(rt.ElementId id, rt.Affine2D local);
 
   // ---- Persistent edit pipeline ----

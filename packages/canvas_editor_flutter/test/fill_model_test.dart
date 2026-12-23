@@ -8,7 +8,7 @@ import 'package:canvas_editor_flutter/src/editor_fill.dart';
 import 'package:canvas_editor_flutter/src/editor_hosts.dart'
     show EditorSelectionHost;
 import 'package:canvas_editor_flutter/src/presentation/inspector/controls.dart'
-    show LabeledDropdown;
+    show LabeledDropdown, LabeledSlider, SwatchPickerRow;
 import 'package:canvas_editor_flutter/src/presentation/inspector/fill_editor.dart';
 import 'package:canvas_editor_flutter/src/presentation/inspector/inspector_context.dart';
 import 'package:canvas_editor_flutter/src/presentation/inspector/inspector_field_row.dart';
@@ -39,10 +39,14 @@ CanvasSceneDocument _sceneWithChildren(List<Node> children) {
   );
 }
 
-EditorRuntime<CanvasSceneDocument> _buildRuntime(CanvasSceneDocument scene) {
+EditorRuntime<CanvasSceneDocument> _buildRuntime(
+  CanvasSceneDocument scene, {
+  ScenePreparer? scenePreparer,
+}) {
   return EditorRuntime<CanvasSceneDocument>(
     initial: scene,
     adapter: const CanvasSceneDocumentAdapter(),
+    scenePreparer: scenePreparer,
     services: CoreServices(textMeasurer: _FakeTextMeasurer()),
   );
 }
@@ -56,6 +60,34 @@ Widget _buildFieldRow<T>(
   EditorController controller,
   InspectorFieldSpec<T> spec,
 ) => InspectorFieldRow<T>(nodeId: nodeId, controller: controller, spec: spec);
+
+Future<void> _showFillEditor(
+  WidgetTester tester,
+  EditorRuntime<CanvasSceneDocument> runtime, {
+  CanvasSceneDocument? editable,
+}) async {
+  final inspector = InspectorContext(
+    selectedId: null,
+    selection: _UnusedSelection(),
+    controller: runtime,
+    editableScene: editable ?? runtime.document.value,
+    renderedScene: runtime.render.value.scene,
+    resources: _UnusedResources(),
+    fieldRowBuilder: _buildFieldRow,
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: FillEditor(
+          nodeId: kSceneFieldsId,
+          inspector: inspector,
+          ids: FillFieldIds.background,
+          header: null,
+        ),
+      ),
+    ),
+  );
+}
 
 void main() {
   final gradient = CanvasFill.gradient(
@@ -233,33 +265,13 @@ void main() {
     final runtime = _buildRuntime(initial);
     addTearDown(runtime.dispose);
 
-    Future<void> showFillEditor(CanvasSceneDocument editable) async {
-      final inspector = InspectorContext(
-        selectedId: null,
-        selection: _UnusedSelection(),
-        controller: runtime,
-        editableScene: editable,
-        renderedScene: runtime.render.value.scene,
-        resources: _UnusedResources(),
-        fieldRowBuilder: _buildFieldRow,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: FillEditor(
-              nodeId: kSceneFieldsId,
-              inspector: inspector,
-              ids: FillFieldIds.background,
-              header: null,
-            ),
-          ),
-        ),
-      );
-    }
-
     // Only the inspector's editable bounds are unavailable. The live
     // controller/render remains a valid scene.
-    await showFillEditor(initial.copyWith(artboardSize: const Size2D(0, 200)));
+    await _showFillEditor(
+      tester,
+      runtime,
+      editable: initial.copyWith(artboardSize: const Size2D(0, 200)),
+    );
     final dropdownFinder = find.byType(LabeledDropdown<FillVariant>);
     final unavailable = tester.widget<LabeledDropdown<FillVariant>>(
       dropdownFinder,
@@ -275,7 +287,7 @@ void main() {
       isFalse,
     );
 
-    await showFillEditor(initial);
+    await _showFillEditor(tester, runtime);
     final available = tester.widget<LabeledDropdown<FillVariant>>(
       dropdownFinder,
     );
@@ -285,6 +297,89 @@ void main() {
           .enabled,
       isTrue,
     );
+  });
+
+  testWidgets('gradient controls patch the latest authored stops and angle', (
+    tester,
+  ) async {
+    final authored = LinearGradientSpec(
+      start: const Vec2(10, 20),
+      end: const Vec2(90, 20),
+      stops: const [
+        GradientStop(offset: 0, color: 0xFF000000),
+        GradientStop(offset: 0.4, color: 0xFF777777),
+        GradientStop(offset: 1, color: 0xFFFFFFFF),
+      ],
+    );
+    final initial = _sceneWithChildren(
+      const [],
+    ).copyWith(backgroundFill: CanvasFill.gradient(authored));
+    final runtime = _buildRuntime(
+      initial,
+      scenePreparer: (scene, _) => scene.copyWith(backgroundFill: gradient),
+    );
+    addTearDown(runtime.dispose);
+    await _showFillEditor(tester, runtime);
+
+    final pickers = tester.widgetList<SwatchPickerRow>(
+      find.byType(SwatchPickerRow),
+    );
+    final angle = tester.widget<LabeledSlider>(find.byType(LabeledSlider));
+    expect(pickers.first.selectedArgb32, 0xFF224466);
+
+    // Reuse the same controls across edits, before the next build.
+    pickers.first.onPick(0xFFFF0000);
+    pickers.last.onPick(0xFF00FF00);
+    final recolored = runtime.sourceDocument;
+    final fill = recolored.backgroundFill as CanvasFillGradient;
+    expect(fill.grad.start, authored.start);
+    expect(fill.grad.end, authored.end);
+    expect(fill.grad.stops, [
+      const GradientStop(offset: 0, color: 0xFFFF0000),
+      authored.stops[1],
+      const GradientStop(offset: 1, color: 0xFF00FF00),
+    ]);
+
+    angle.onChangeStart!(0);
+    angle.onChanged!(45);
+    angle.onChanged!(90);
+    angle.onChangeEnd!(90);
+    final rotated = runtime.sourceDocument.backgroundFill as CanvasFillGradient;
+    expect(rotated.grad.stops, fill.grad.stops);
+    expect(linearGradientAngleDegrees(rotated.grad), closeTo(90, 1e-8));
+    runtime.undo();
+    expect(runtime.sourceDocument, recolored);
+    runtime.redo();
+    expect(runtime.sourceDocument.backgroundFill, rotated);
+  });
+
+  testWidgets('stale gradient controls cannot restore a replaced fill', (
+    tester,
+  ) async {
+    final initial = _sceneWithChildren(
+      const [],
+    ).copyWith(backgroundFill: gradient);
+    final runtime = _buildRuntime(initial);
+    addTearDown(runtime.dispose);
+    await _showFillEditor(tester, runtime);
+
+    final picker = tester.widget<SwatchPickerRow>(
+      find.byType(SwatchPickerRow).first,
+    );
+    final angle = tester.widget<LabeledSlider>(find.byType(LabeledSlider));
+    final kind = tester.widget<LabeledDropdown<FillVariant>>(
+      find.byType(LabeledDropdown<FillVariant>),
+    );
+    kind.onChanged!(FillVariant.solid);
+    picker.onPick(0xFFFF0000);
+    angle.onChanged!(45);
+    expect(
+      runtime.sourceDocument.backgroundFill,
+      const CanvasFill.solid(0xFF224466),
+    );
+    runtime.undo();
+    expect(runtime.sourceDocument, initial);
+    expect(runtime.canUndo.value, isFalse);
   });
 
   test('path can be set to none', () {

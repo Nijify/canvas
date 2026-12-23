@@ -176,22 +176,34 @@ class FillEditor extends StatelessWidget {
     ];
   }
 
-  rt.CanvasFill _fillForVariant(rt.CanvasFill current, FillVariant target) {
-    return switch (target) {
-      FillVariant.none => const rt.CanvasFill.none(),
-      FillVariant.solid => rt.CanvasFill.solid(
-        representativeColorForFill(current, ids.fallbackColor),
-      ),
-      FillVariant.gradient => switch (current) {
-        rt.CanvasFillGradient() => current,
-        _ => rt.CanvasFill.gradient(
-          createDefaultGradient(
-            referenceBounds: _referenceBounds()!,
-            color: representativeColorForFill(current, ids.fallbackColor),
-          ),
-        ),
-      },
-    };
+  void _updateFill(rt.CanvasFill Function(rt.CanvasFill) update) {
+    inspector.controller.updateField<rt.CanvasFill>(nodeId, ids.field, update);
+  }
+
+  void _changeVariant(FillVariant target) {
+    final bounds = target == FillVariant.gradient ? _referenceBounds() : null;
+    _updateFill((current) {
+      if (fillVariantOf(current) == target) return current;
+      if (target == FillVariant.none) return const rt.CanvasFill.none();
+
+      final color = representativeColorForFill(current, ids.fallbackColor);
+      if (target == FillVariant.solid) return rt.CanvasFill.solid(color);
+      if (bounds == null) return current;
+      return rt.CanvasFill.gradient(
+        createDefaultGradient(referenceBounds: bounds, color: color),
+      );
+    });
+  }
+
+  // The displayed gradient may be resolved or stale. Apply only the requested
+  // change to the current fill and ignore callbacks after a variant switch.
+  void _updateGradient(
+    rt.LinearGradientSpec Function(rt.LinearGradientSpec) update,
+  ) {
+    _updateFill((current) {
+      if (current is! rt.CanvasFillGradient) return current;
+      return rt.CanvasFill.gradient(update(current.grad));
+    });
   }
 
   InspectorFieldSpec<rt.CanvasFill> _kindSpec() {
@@ -220,13 +232,7 @@ class FillEditor extends StatelessWidget {
               ),
               onChanged: enabled
                   ? (next) {
-                      if (next == null) return;
-                      if (next == FillVariant.gradient &&
-                          current != FillVariant.gradient &&
-                          !gradientCreationAvailable) {
-                        return;
-                      }
-                      commit(_fillForVariant(value, next));
+                      if (next != null) _changeVariant(next);
                     }
                   : null,
             );
@@ -265,49 +271,23 @@ class FillEditor extends StatelessWidget {
     );
   }
 
-  InspectorFieldSpec<rt.CanvasFill> _gradientColor1Spec(List<int> swatches) {
-    return InspectorFieldSpec<rt.CanvasFill>(
-      fieldKey: ids.field,
-      title: ids.grad1Title,
-      commitMode: CommitMode.immediate,
-      control:
-          (
-            context, {
-            required enabled,
-            required value,
-            required commit,
-            begin,
-            end,
-            flush,
-          }) {
-            final g = switch (value) {
-              rt.CanvasFillGradient(grad: final gradient) => gradient,
-              _ => null,
-            };
-            if (g == null || g.stops.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            return SwatchPickerRow(
-              label: ids.grad1Label,
-              swatchesArgb32: swatches,
-              selectedArgb32: g.stops.first.color,
-              enabled: enabled,
-              onPick: (color) {
-                commit(
-                  rt.CanvasFill.gradient(
-                    replaceGradientStopColor(g, index: 0, color: color),
-                  ),
-                );
-              },
-            );
-          },
-    );
-  }
+  InspectorFieldSpec<rt.CanvasFill> _gradientColorSpec(
+    List<int> swatches, {
+    required bool first,
+  }) {
+    void changeColor(int color) {
+      _updateGradient(
+        (gradient) => replaceGradientStopColor(
+          gradient,
+          index: first ? 0 : gradient.stops.length - 1,
+          color: color,
+        ),
+      );
+    }
 
-  InspectorFieldSpec<rt.CanvasFill> _gradientColor2Spec(List<int> swatches) {
     return InspectorFieldSpec<rt.CanvasFill>(
       fieldKey: ids.field,
-      title: ids.grad2Title,
+      title: first ? ids.grad1Title : ids.grad2Title,
       commitMode: CommitMode.immediate,
       control:
           (
@@ -319,35 +299,26 @@ class FillEditor extends StatelessWidget {
             end,
             flush,
           }) {
-            final g = switch (value) {
-              rt.CanvasFillGradient(grad: final gradient) => gradient,
-              _ => null,
-            };
-            if (g == null || g.stops.isEmpty) {
-              return const SizedBox.shrink();
-            }
+            if (value is! rt.CanvasFillGradient) return const SizedBox.shrink();
+            final stops = value.grad.stops;
             return SwatchPickerRow(
-              label: ids.grad2Label,
+              label: first ? ids.grad1Label : ids.grad2Label,
               swatchesArgb32: swatches,
-              selectedArgb32: g.stops.last.color,
+              selectedArgb32: (first ? stops.first : stops.last).color,
               enabled: enabled,
-              onPick: (color) {
-                commit(
-                  rt.CanvasFill.gradient(
-                    replaceGradientStopColor(
-                      g,
-                      index: g.stops.length - 1,
-                      color: color,
-                    ),
-                  ),
-                );
-              },
+              onPick: changeColor,
             );
           },
     );
   }
 
   InspectorFieldSpec<rt.CanvasFill> _gradientAngleSpec() {
+    void changeAngle(double angle) {
+      _updateGradient(
+        (gradient) => setLinearGradientAngleDegrees(gradient, angle),
+      );
+    }
+
     return InspectorFieldSpec<rt.CanvasFill>(
       fieldKey: ids.field,
       title: ids.angleTitle,
@@ -362,25 +333,15 @@ class FillEditor extends StatelessWidget {
             end,
             flush,
           }) {
-            final g = switch (value) {
-              rt.CanvasFillGradient(grad: final gradient) => gradient,
-              _ => null,
-            };
-            if (g == null) return const SizedBox.shrink();
+            if (value is! rt.CanvasFillGradient) return const SizedBox.shrink();
             return LabeledSlider(
               label: ids.angleTitle,
-              value: linearGradientAngleDegrees(g),
+              value: linearGradientAngleDegrees(value.grad),
               min: 0,
               max: 360,
               enabled: enabled,
               onChangeStart: (_) => begin?.call(),
-              onChanged: (angle) {
-                commit(
-                  rt.CanvasFill.gradient(
-                    setLinearGradientAngleDegrees(g, angle),
-                  ),
-                );
-              },
+              onChanged: changeAngle,
               onChangeEnd: (_) => end?.call(),
             );
           },
@@ -418,12 +379,12 @@ class FillEditor extends StatelessWidget {
           const Gap(12),
           inspector.fieldRow<rt.CanvasFill>(
             nodeId,
-            _gradientColor1Spec(swatches),
+            _gradientColorSpec(swatches, first: true),
           ),
           const Gap(12),
           inspector.fieldRow<rt.CanvasFill>(
             nodeId,
-            _gradientColor2Spec(swatches),
+            _gradientColorSpec(swatches, first: false),
           ),
           const Gap(12),
           inspector.fieldRow<rt.CanvasFill>(nodeId, _gradientAngleSpec()),

@@ -543,6 +543,90 @@ void main() {
     expect(runtime.canUndo.value, isFalse);
   });
 
+  for (final undo in [true, false]) {
+    final command = undo ? 'undo' : 'redo';
+    test('failed $command preserves the document and can be retried', () {
+      var reject = false;
+      var preparations = 0;
+      final runtime = EditorRuntime<rt.CanvasSceneDocument>(
+        initial: _sceneWithText('Before'),
+        adapter: const CanvasSceneDocumentAdapter(),
+        services: rt.CoreServices(textMeasurer: _FakeTextMeasurer()),
+        scenePreparer: (scene, _) {
+          preparations++;
+          if (reject) throw StateError('Preparation failed');
+          return scene;
+        },
+      );
+      addTearDown(runtime.dispose);
+      runtime.commitField<String>('t1', rt.CanvasFields.textContent, 'After');
+      if (!undo) runtime.undo();
+
+      final move = undo ? runtime.undo : runtime.redo;
+      final source = runtime.sourceDocument;
+      final render = runtime.render.value;
+      reject = true;
+      expect(move, throwsStateError);
+      expect(runtime.sourceDocument, same(source));
+      expect(runtime.document.value, same(source));
+      expect(runtime.render.value, same(render));
+      expect(runtime.resolveSceneForOutput(), source);
+      expect(runtime.canUndo.value, undo);
+      expect(runtime.canRedo.value, !undo);
+
+      reject = false;
+      preparations = 0;
+      move();
+      expect(preparations, 1);
+      expect(_textOf(runtime.sourceDocument), undo ? 'Before' : 'After');
+      expect(runtime.render.value.scene, runtime.sourceDocument);
+      expect(runtime.canUndo.value, !undo);
+      expect(runtime.canRedo.value, undo);
+    });
+  }
+
+  testWidgets('history commands leave a pending gesture intact', (tester) async {
+    final runtime = _buildSceneRuntime(_sceneWithText('First'));
+    addTearDown(runtime.dispose);
+    runtime.commitField<String>('t1', rt.CanvasFields.textContent, 'Second');
+    runtime.commitField<String>('t1', rt.CanvasFields.textContent, 'Third');
+    runtime.undo();
+    final before = runtime.sourceDocument;
+    expect(runtime.canUndo.value, isTrue);
+    expect(runtime.canRedo.value, isTrue);
+
+    final end = runtime.beginEditSession();
+    final moved = rt.Affine2D.translation(50, 25);
+    runtime.updateTransform('t1', moved);
+    expect(runtime.canUndo.value, isFalse);
+    expect(runtime.canRedo.value, isFalse);
+    runtime.undo();
+    runtime.redo();
+    expect(runtime.sourceDocument, same(before));
+    end();
+    await tester.pump();
+
+    expect(runtime.document.value.children.single.xf, moved);
+    expect(_textOf(runtime.sourceDocument), 'Second');
+    expect(runtime.canRedo.value, isFalse);
+    runtime.undo();
+    expect(runtime.sourceDocument, before);
+    runtime.undo();
+    expect(_textOf(runtime.sourceDocument), 'First');
+  });
+
+  test('a transform outside an edit session leaves no untracked edit', () {
+    final initial = _sceneWithText('First');
+    final runtime = _buildSceneRuntime(initial);
+    addTearDown(runtime.dispose);
+    expect(
+      () => runtime.updateTransform('t1', rt.Affine2D.translation(5, 5)),
+      throwsStateError,
+    );
+    expect(runtime.resolveSceneForOutput(), initial);
+    expect(runtime.canUndo.value, isFalse);
+  });
+
   test('dispose closes an owned edit session and is idempotent', () {
     final runtime = _buildSceneRuntime(_sceneWithText('Original title'));
 
