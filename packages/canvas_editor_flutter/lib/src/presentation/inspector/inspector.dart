@@ -156,7 +156,11 @@ Widget _buildTextInspectorPanel({
     title: 'Text',
     leadingSections: leadingSections,
     children: [
-      inspector.fieldRow<String>(nodeId, textContentSpec()),
+      // A different text element needs its own editing controller and history.
+      KeyedSubtree(
+        key: ValueKey(nodeId),
+        child: inspector.fieldRow<String>(nodeId, textContentSpec()),
+      ),
       const Gap(12),
       inspector.fieldRow<String>(nodeId, textFontFamilySpec(fonts: fonts)),
       const Gap(12),
@@ -406,7 +410,8 @@ class Inspector extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(compact ? 8 : 12),
-      child: panel,
+      // Let focused inputs handle text shortcuts before the canvas bindings.
+      child: DefaultTextEditingShortcuts(child: panel),
     );
   }
 }

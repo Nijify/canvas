@@ -15,11 +15,15 @@ import 'package:canvas_editor_flutter/src/interaction/canvas_viewport_behavior.d
 import 'package:canvas_editor_flutter/src/interaction/selection_controllers.dart';
 import 'package:canvas_editor_flutter/src/interaction/geometry/editor_geometry_index.dart'
     show EditorGeometryIndex;
+import 'package:canvas_editor_flutter/src/presentation/inspector/controls.dart'
+    show InspectorTextField;
 import 'package:canvas_editor_flutter/src/presentation/widgets/canvas_viewport.dart';
 import 'package:canvas_editor_flutter/src/presentation/widgets/canvas_viewport_surface.dart';
 import 'package:canvas_editor_flutter/src/presentation/widgets/editor_app_bar.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -43,6 +47,29 @@ CanvasSceneDocument _fixtureScene() {
       ),
     ],
   );
+}
+
+Node _textNode(String id, String text) => Node.text(
+  id: id,
+  xf: Affine2D.translation(10, 10),
+  text: text,
+  fontFamily: 'TestFont',
+  fontWeight: 400,
+  fontSize: 14,
+  letterSpacing: 0,
+  appearance: const CanvasAppearance(foreground: CanvasFill.solid(0xFF111111)),
+);
+
+Future<void> _historyShortcut(WidgetTester tester, {bool redo = false}) async {
+  final modifier = defaultTargetPlatform == TargetPlatform.macOS
+      ? LogicalKeyboardKey.metaLeft
+      : LogicalKeyboardKey.controlLeft;
+  await tester.sendKeyDownEvent(modifier);
+  if (redo) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+  if (redo) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyUpEvent(modifier);
+  await tester.pump();
 }
 
 CanvasSceneDocument _twoShapeScene() {
@@ -541,40 +568,94 @@ void main() {
 
   testWidgets('keyboard shortcuts route to undo and redo', (tester) async {
     final editor = await _pumpEditor(tester);
-
     editor.controller.applyEdit(
-      EditorEdits.addNode(
-        Node.text(
-          id: 'text-2',
-          xf: Affine2D.translation(10, 10),
-          text: 'Undo me',
-          fontFamily: 'TestFont',
-          fontWeight: 400,
-          fontSize: 14,
-          letterSpacing: 0,
-          appearance: CanvasAppearance(
-            foreground: CanvasFill.solid(0xFF111111),
-          ),
-        ),
-      ),
+      EditorEdits.addNode(_textNode('text-2', 'Undo me')),
     );
-
     expect(editor.controller.canUndo.value, isTrue);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-
+    await _historyShortcut(tester);
     expect(editor.controller.canRedo.value, isTrue);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await _historyShortcut(tester, redo: true);
+    expect(editor.controller.canUndo.value, isTrue);
+  });
 
+  testWidgets(
+    'text shortcuts stay local until focus returns to the canvas',
+    (tester) async {
+      final editor = await _pumpEditor(
+        tester,
+        initialScene: _fixtureScene().copyWith(
+          children: [_textNode('a', 'Original')],
+        ),
+      );
+      editor.selection.selectItem('a');
+      await tester.pump();
+
+      final field = find.byType(InspectorTextField);
+      String text() {
+        final node = editor.controller.document.value.children.single;
+        return (node as TextNode).text;
+      }
+
+      // Allow Flutter to record the initial value before starting to type.
+      await tester.tap(field);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(field, 'Draft');
+      expect(text(), 'Draft');
+
+      // Undo while the document edit session is still open.
+      await _historyShortcut(tester);
+      expect(text(), 'Original');
+      await tester.pump(const Duration(seconds: 1));
+      expect(editor.controller.canUndo.value, isFalse);
+
+      await tester.enterText(field, 'Final');
+      await tester.pump(const Duration(seconds: 1));
+      await _historyShortcut(tester);
+      expect(text(), 'Original');
+      expect(editor.controller.canRedo.value, isFalse);
+      await _historyShortcut(tester, redo: true);
+      expect(text(), 'Final');
+
+      Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
+      await tester.pump();
+      await _historyShortcut(tester);
+      expect(text(), 'Original');
+      expect(editor.controller.canRedo.value, isTrue);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
+
+  testWidgets('switching text elements starts a fresh local history', (
+    tester,
+  ) async {
+    final editor = await _pumpEditor(
+      tester,
+      initialScene: _fixtureScene().copyWith(
+        children: [_textNode('a', 'First'), _textNode('b', 'Second')],
+      ),
+    );
+    final field = find.byType(InspectorTextField);
+    editor.selection.selectItem('a');
+    await tester.pump();
+    await tester.enterText(field, 'Edited');
+    await tester.pump(const Duration(seconds: 1));
+
+    editor.selection.selectItem('b');
+    await tester.pump();
+    await tester.showKeyboard(field);
+    expect(
+      find.descendant(of: field, matching: find.text('Second')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await _historyShortcut(tester);
+
+    final scene = editor.controller.document.value;
+    expect((findById(scene, 'a') as TextNode).text, 'Edited');
+    expect((findById(scene, 'b') as TextNode).text, 'Second');
     expect(editor.controller.canUndo.value, isTrue);
   });
 
@@ -1038,20 +1119,7 @@ void main() {
       emittedScenes.clear();
 
       editor.controller.applyEdit(
-        EditorEdits.addNode(
-          Node.text(
-            id: 'callback-text',
-            xf: Affine2D.translation(10, 10),
-            text: 'Callback test',
-            fontFamily: 'TestFont',
-            fontWeight: 400,
-            fontSize: 14,
-            letterSpacing: 0,
-            appearance: CanvasAppearance(
-              foreground: CanvasFill.solid(0xFF111111),
-            ),
-          ),
-        ),
+        EditorEdits.addNode(_textNode('callback-text', 'Callback test')),
       );
 
       await tester.pumpAndSettle();
