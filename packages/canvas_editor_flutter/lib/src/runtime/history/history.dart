@@ -31,7 +31,7 @@ class History<S> {
   bool get canRedo => _future.isNotEmpty;
 
   List<S> _pushPresent() {
-    if (limit == 0) return const [];
+    if (limit <= 0) return const [];
     return [..._past.skip(_past.length == limit ? 1 : 0), present];
   }
 

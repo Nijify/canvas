@@ -498,6 +498,57 @@ void main() {
     },
   );
 
+  testWidgets('rejected drag updates clear snap guides', (tester) async {
+    final hostSize = ValueNotifier<Size>(const Size(1400, 900));
+    addTearDown(hostSize.dispose);
+    final scene = _twoShapeScene();
+    final editor = await _pumpResizableEditor(
+      tester,
+      hostSize: hostSize,
+      initialScene: scene.copyWith(
+        children: [Node.group(id: 'parent', children: scene.children)],
+      ),
+      extensions: const [
+        StaticEditorExtension<CanvasSceneDocument>(
+          surfaceFeatures: EditorSurfaceFeatures(
+            viewportBehavior: _ForceTargetMoveBehavior('shape-2'),
+          ),
+        ),
+      ],
+    );
+    editor.camera.setPanZoom(newScale: 1, newPan: Offset.zero);
+    await tester.pumpAndSettle();
+
+    final viewport = find.byType(CanvasViewport);
+    final guides = find.descendant(
+      of: viewport,
+      matching: find.byType(CustomPaint),
+    ).last;
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(viewport) + const Offset(180, 100),
+    );
+    await gesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-45, 0));
+    await tester.pump();
+
+    // The dragged shape is aligned with the horizontal artboard center.
+    expect(guides, paints..line());
+    final controller = editor.controller;
+    final local = findById(controller.document.value, 'shape-2')!.xf;
+
+    // Changing the parent invalidates the gesture's original coordinate frame.
+    controller.updateTransform('parent', Affine2D.translation(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-10, 0));
+    await tester.pump();
+    expect(findById(controller.document.value, 'shape-2')!.xf, local);
+    expect(guides, isNot(paints..line()));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('drag uses raw delta when rendered bounds are unavailable', (
     tester,
   ) async {

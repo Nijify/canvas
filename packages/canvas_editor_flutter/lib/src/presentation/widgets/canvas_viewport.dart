@@ -344,11 +344,11 @@ class _CanvasViewportState extends State<CanvasViewport> {
 
               final snappedDelta = rawDelta + res.deltaWorld;
 
-              _dragGesture?.applyWorldDelta(
+              final applied = _dragGesture?.applyWorldDelta(
                 Affine2D.translation(snappedDelta.x, snappedDelta.y),
               );
 
-              _setGuides(res.guides);
+              _setGuides(applied == true ? res.guides : const []);
               return;
             }
 

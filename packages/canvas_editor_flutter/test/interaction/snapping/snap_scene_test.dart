@@ -75,6 +75,33 @@ void main() {
     }
   });
 
+  test('ignoring a nested group recomputes its parent from the siblings', () {
+    Node box(String id, double x) => Node.path(
+      id: id,
+      geometry: RectSource(x: x, y: 60, width: 10, height: 10),
+    );
+
+    final children = [
+      Node.group(
+        id: 'parent',
+        children: [
+          box('left', 20),
+          box('right', 70),
+          Node.group(id: 'dragged', children: [box('child', 130)]),
+        ],
+      ),
+    ];
+
+    // Only the two remaining siblings together have a center at x = 50.
+    final result = _snap(
+      const Rect2D(39, 10, 49, 20),
+      children: children,
+      ignoreIds: const {'dragged'},
+    );
+    expect(result.deltaWorld, const Vec2(1, 0));
+    expect(result.guides, const [Rect2D(50, 0, 50, 200)]);
+  });
+
   test('aligns to object edges and centers and ignores dragged subtrees', () {
     const children = [
       Node.group(

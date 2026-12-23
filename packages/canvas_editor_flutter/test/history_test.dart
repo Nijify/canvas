@@ -80,6 +80,25 @@ void main() {
       expect(history.canUndo, isFalse);
     });
 
+    test('limit one preserves the latest edit across redo and branching', () {
+      var history = History<int>(0, limit: 1).withPresent(1).withPresent(2);
+
+      history = history.undo();
+      expect(history.present, 1);
+      expect(history.canUndo, isFalse);
+
+      history = history.redo();
+      expect(history.present, 2);
+      expect(history.canRedo, isFalse);
+
+      history = history.undo().withPresent(3);
+      expect(history.present, 3);
+      expect(history.canRedo, isFalse);
+      history = history.undo();
+      expect(history.present, 1);
+      expect(history.canUndo, isFalse);
+    });
+
     test('zero limit retains no undo history', () {
       var history = History<int>(1, limit: 0);
 
