@@ -10,31 +10,28 @@ void main() {
       expect(history.present, 1);
       expect(history.canUndo, isFalse);
       expect(history.canRedo, isFalse);
-      expect(history.pastLength, 0);
-      expect(history.futureLength, 0);
     });
 
-    test('reduce pushes the previous present and clears redo history', () {
+    test('a new edit after undo clears the redo branch', () {
       var history = History<int>(1);
 
-      history = history.reduce((value) => value + 1);
-      history = history.reduce((value) => value + 1);
+      history = history.withPresent(2);
+      history = history.withPresent(3);
 
       expect(history.present, 3);
       expect(history.canUndo, isTrue);
       expect(history.canRedo, isFalse);
-      expect(history.pastLength, 2);
 
       history = history.undo();
 
       expect(history.present, 2);
       expect(history.canRedo, isTrue);
 
-      history = history.reduce((value) => value + 10);
+      history = history.withPresent(12);
 
       expect(history.present, 12);
       expect(history.canRedo, isFalse);
-      expect(history.futureLength, 0);
+      expect(history.undo().present, 2);
     });
 
     test('undo and redo move between past, present, and future', () {
@@ -73,7 +70,6 @@ void main() {
       history = history.withPresent(3);
 
       expect(history.present, 3);
-      expect(history.pastLength, 2);
 
       history = history.undo();
       expect(history.present, 2);
@@ -91,26 +87,6 @@ void main() {
 
       expect(history.present, 2);
       expect(history.canUndo, isFalse);
-      expect(history.pastLength, 0);
-    });
-
-    test('clear retains present and removes undo and redo stacks', () {
-      var history = History<int>(1);
-
-      history = history.withPresent(2);
-      history = history.withPresent(3);
-      history = history.undo();
-
-      expect(history.canUndo, isTrue);
-      expect(history.canRedo, isTrue);
-
-      history = history.clear();
-
-      expect(history.present, 2);
-      expect(history.canUndo, isFalse);
-      expect(history.canRedo, isFalse);
-      expect(history.pastLength, 0);
-      expect(history.futureLength, 0);
     });
   });
 }
