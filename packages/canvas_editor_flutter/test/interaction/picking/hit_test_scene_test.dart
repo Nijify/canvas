@@ -49,13 +49,12 @@ void main() {
     final computed = computeScene(scene, _services());
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
-    Node? pick(Vec2 point) => pickLeafTopAtScene(
-      scene,
+    Node? pick(Vec2 point) => pickTopAtScene(
       point,
       computed: computed,
       geometry: geometry,
       minPathHitSlopScreenPx: 0,
-    );
+    ).leaf;
 
     expect(pick(Vec2.zero), isNull);
     expect(pick(const Vec2(8, 0))?.id, 'path');
@@ -75,24 +74,22 @@ void main() {
     final computed = computeScene(scene, _services());
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
-    final hit = pickLeafTopAtScene(
-      scene,
+    final hit = pickTopAtScene(
       const Vec2(0, 3),
       computed: computed,
       geometry: geometry,
       minPathHitSlopScreenPx: 0,
-    );
+    ).leaf;
 
     expect(hit?.id, 'path');
     expect(computed.layoutBoundsLocalById['path'], const Rect2D(-10, 0, 10, 0));
     expect(
-      pickLeafTopAtScene(
-        scene,
+      pickTopAtScene(
         const Vec2(0, 5),
         computed: computed,
         geometry: geometry,
         minPathHitSlopScreenPx: 0,
-      ),
+      ).leaf,
       isNull,
     );
   });
@@ -115,15 +112,14 @@ void main() {
         final geometry = EditorGeometryIndex.fromComputed(computed);
         expect(computed.paintBoundsWorldById, isEmpty);
         for (final zoom in [0.5, 1.0, 4.0]) {
-          Node? pick(double screenDistance) => pickLeafTopAtScene(
-            scene,
+          Node? pick(double screenDistance) => pickTopAtScene(
             vertical
                 ? Vec2(screenDistance / zoom, 0)
                 : Vec2(0, screenDistance / zoom),
             computed: computed,
             geometry: geometry,
             viewportZoom: zoom,
-          );
+          ).leaf;
           expect(pick(5.5)?.id, 'path');
           expect(pick(6.5), isNull);
         }
@@ -153,13 +149,12 @@ void main() {
     final normal = Vec2(-tangent.y, tangent.x).normalized;
     for (final zoom in [0.5, 1.0, 4.0]) {
       final point = origin + normal * (5.5 / zoom);
-      final hit = pickLeafTopAtScene(
-        scene,
+      final hit = pickTopAtScene(
         Vec2(point.x, point.y),
         computed: computed,
         geometry: geometry,
         viewportZoom: zoom,
-      );
+      ).leaf;
       expect(hit?.id, 'path');
     }
   });
@@ -173,13 +168,12 @@ void main() {
     ]);
     final computed = computeScene(scene, _services());
 
-    final hit = pickLeafTopAtScene(
-      scene,
+    final hit = pickTopAtScene(
       Vec2.zero,
       computed: computed,
       geometry: EditorGeometryIndex.fromComputed(computed),
       minPathHitSlopScreenPx: 0,
-    );
+    ).leaf;
 
     expect(hit?.id, 'path');
   });
@@ -190,49 +184,34 @@ void main() {
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
     final hit = pickTopAtScene(
-      scene,
       Vec2.zero,
       computed: computed,
       geometry: geometry,
-      selectLeaf: true,
     );
 
-    expect(hit?.id, 'top');
+    expect(hit.leaf?.id, 'top');
+    expect(hit.node, same(hit.leaf));
   });
 
-  test('default picking returns the nearest selectable group', () {
+  test('picks the topmost leaf and its nearest group together', () {
     final scene = _scene([
-      Node.group(id: 'group', children: [_text('leaf')]),
+      _text('behind'),
+      Node.group(
+        id: 'outer',
+        children: [
+          Node.group(id: 'inner', children: [_text('leaf')]),
+        ],
+      ),
     ]);
     final computed = computeScene(scene, _services());
-    final geometry = EditorGeometryIndex.fromComputed(computed);
-
     final hit = pickTopAtScene(
-      scene,
       Vec2.zero,
       computed: computed,
-      geometry: geometry,
+      geometry: EditorGeometryIndex.fromComputed(computed),
     );
 
-    expect(hit?.id, 'group');
-  });
-
-  test('selectLeaf returns the leaf inside a group', () {
-    final scene = _scene([
-      Node.group(id: 'group', children: [_text('leaf')]),
-    ]);
-    final computed = computeScene(scene, _services());
-    final geometry = EditorGeometryIndex.fromComputed(computed);
-
-    final hit = pickTopAtScene(
-      scene,
-      Vec2.zero,
-      computed: computed,
-      geometry: geometry,
-      selectLeaf: true,
-    );
-
-    expect(hit?.id, 'leaf');
+    expect(hit.leaf?.id, 'leaf');
+    expect(hit.node?.id, 'inner');
   });
 
   test('ignoring a group ignores its whole subtree', () {
@@ -243,30 +222,13 @@ void main() {
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
     final hit = pickTopAtScene(
-      scene,
       Vec2.zero,
       computed: computed,
       geometry: geometry,
       ignoreIds: const {'group'},
     );
 
-    expect(hit, isNull);
-  });
-
-  test('every overlapping leaf participates in picking', () {
-    final scene = _scene([_text('back'), _text('front')]);
-
-    final computed = computeScene(scene, _services());
-    final geometry = EditorGeometryIndex.fromComputed(computed);
-
-    final hit = pickTopAtScene(
-      scene,
-      Vec2.zero,
-      computed: computed,
-      geometry: geometry,
-      selectLeaf: true,
-    );
-
-    expect(hit?.id, 'front');
+    expect(hit.leaf, isNull);
+    expect(hit.node, isNull);
   });
 }

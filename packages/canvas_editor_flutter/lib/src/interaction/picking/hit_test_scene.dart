@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:canvas_core/canvas_core_runtime.dart'
     show
         Affine2D,
-        CanvasSceneDocument,
         CanvasStroke,
         ComputedScene,
         DrawItem,
@@ -24,17 +23,11 @@ import 'package:canvas_editor_flutter/src/interaction/picking/path_hit_test.dart
     show pathContainsClosedArea, pathHitsOutline;
 import 'package:canvas_editor_flutter/src/interaction/geometry/editor_geometry_index.dart'
     show EditorGeometryIndex;
+import 'package:canvas_editor_flutter/src/interaction/canvas_viewport_behavior.dart'
+    show CanvasHitTestResult;
 
-typedef NodeHitTest = bool Function(Node leaf);
-
-/// Pick the topmost node at [worldPos] (canvas/world space).
-///
-/// Selection rule:
-/// - default: select nearest group ancestor if selectable
-/// - selectLeaf=true: select the leaf if selectable (else fallback to group)
-///
-/// Filtering:
-/// - ignoreIds is subtree-aware via DrawItem.groupStack
+/// Find the topmost leaf and its nearest group in a single traversal.
+/// Ignoring a group excludes its whole subtree.
 ///
 /// Picking semantics:
 /// - fill-area hit follows path geometry; open subpaths are treated as
@@ -44,15 +37,11 @@ typedef NodeHitTest = bool Function(Node leaf);
 /// - icons use their nominal square, including holes and unused margins
 /// - ordinary paths also use outline proximity
 /// - thin strokes get a minimum screen-space hit slop
-
-Node? pickTopAtScene(
-  CanvasSceneDocument doc, // kept for API symmetry; not used internally
+CanvasHitTestResult pickTopAtScene(
   Vec2 worldPos, {
   required ComputedScene computed,
   required EditorGeometryIndex geometry,
-  bool selectLeaf = false,
   Set<ElementId> ignoreIds = const {},
-  NodeHitTest? extraFilter,
   double viewportZoom = 1.0,
   double minPathHitSlopScreenPx = 6.0,
 }) {
@@ -70,8 +59,6 @@ Node? pickTopAtScene(
     final leaf = computed.nodeById[leafId];
     if (leaf == null) continue;
 
-    if (extraFilter != null && !extraFilter(leaf)) continue;
-
     if (!_hitLeafAt(
       leafId,
       leaf,
@@ -84,76 +71,17 @@ Node? pickTopAtScene(
       continue;
     }
 
-    final picked = _choosePickedNode(
-      leaf: leaf,
-      groupStack: item.groupStack,
-      computed: computed,
-      ignoreIds: ignoreIds,
-      preferLeaf: selectLeaf,
-    );
-
-    if (picked != null) return picked;
+    // The subtree filter above already excluded ignored ancestors.
+    for (final id in item.groupStack.reversed) {
+      final group = computed.nodeById[id];
+      if (group is GroupNode) {
+        return CanvasHitTestResult(leaf: leaf, node: group);
+      }
+    }
+    return CanvasHitTestResult(leaf: leaf, node: leaf);
   }
 
-  return null;
-}
-
-/// Convenience: pick the *leaf* only (ignores group-by-default semantics).
-
-Node? pickLeafTopAtScene(
-  CanvasSceneDocument doc,
-  Vec2 worldPos, {
-  required ComputedScene computed,
-  required EditorGeometryIndex geometry,
-  Set<ElementId> ignoreIds = const {},
-  NodeHitTest? extraFilter,
-  double viewportZoom = 1.0,
-  double minPathHitSlopScreenPx = 6.0,
-}) {
-  return pickTopAtScene(
-    doc,
-    worldPos,
-    computed: computed,
-    geometry: geometry,
-    selectLeaf: true,
-    ignoreIds: ignoreIds,
-    extraFilter: extraFilter,
-    viewportZoom: viewportZoom,
-    minPathHitSlopScreenPx: minPathHitSlopScreenPx,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Internal: selection decision
-// ---------------------------------------------------------------------------
-
-Node? _choosePickedNode({
-  required Node leaf,
-  required List<ElementId> groupStack,
-  required ComputedScene computed,
-  required Set<ElementId> ignoreIds,
-  required bool preferLeaf,
-}) {
-  bool selectable(Node n) {
-    return !ignoreIds.contains(n.id);
-  }
-
-  // Prefer leaf (modifier/double-click)
-  if (preferLeaf && selectable(leaf)) return leaf;
-
-  // Default: nearest selectable group ancestor (ids -> nodes)
-  for (var j = groupStack.length - 1; j >= 0; j--) {
-    final gid = groupStack[j];
-    final g = computed.nodeById[gid];
-    if (g == null) continue;
-    if (g is! GroupNode) continue;
-    if (selectable(g)) return g;
-  }
-
-  // Fallback: no selectable group, return selectable leaf.
-  if (!preferLeaf && selectable(leaf)) return leaf;
-
-  return null;
+  return const CanvasHitTestResult(leaf: null, node: null);
 }
 
 bool _anyGroupIgnored(DrawItem item, Set<ElementId> ignoreIds) {

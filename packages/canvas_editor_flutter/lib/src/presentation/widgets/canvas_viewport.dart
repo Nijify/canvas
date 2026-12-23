@@ -223,43 +223,32 @@ class _CanvasViewportState extends State<CanvasViewport> {
       );
     }
 
+    CanvasHitTestResult pick(Offset position) => pickTopAtScene(
+      toCanvas(position),
+      computed: computed,
+      geometry: geometry,
+      viewportZoom: displayScale,
+    );
+
     return ClipRect(
       child: Container(
         color: const Color(0xFFF6F7FB),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (d) {
-            final pos = toCanvas(d.localPosition);
-
-            final hitLeaf = pickTopAtScene(
-              scene,
-              pos,
-              computed: computed,
-              geometry: geometry,
-              selectLeaf: true,
-              viewportZoom: displayScale,
-            );
-
-            final hit = pickTopAtScene(
-              scene,
-              pos,
-              computed: computed,
-              geometry: geometry,
-              selectLeaf: false,
-              viewportZoom: displayScale,
-            );
+            final hit = pick(d.localPosition);
 
             final behaviorHandled =
                 widget.viewportBehavior?.handleTapSelection(
                   context,
                   behaviorCtx(),
-                  CanvasHitTestResult(leaf: hitLeaf, node: hit),
+                  hit,
                 ) ??
                 false;
 
             if (behaviorHandled) return;
 
-            widget.selection.selectItem(hit?.id);
+            widget.selection.selectItem(hit.node?.id);
           },
           onTapUp: (_) {
             if (_guides.isNotEmpty) {
@@ -281,31 +270,13 @@ class _CanvasViewportState extends State<CanvasViewport> {
             _worldAtCenterOnScaleStart =
                 (center - _scaleStartPan) / _scaleStartScale;
 
-            final local = toCanvas(d.localFocalPoint);
-
-            final hitLeaf = pickTopAtScene(
-              scene,
-              local,
-              computed: computed,
-              geometry: geometry,
-              selectLeaf: true,
-              viewportZoom: displayScale,
-            );
-
-            final hit = pickTopAtScene(
-              scene,
-              local,
-              computed: computed,
-              geometry: geometry,
-              selectLeaf: false,
-              viewportZoom: displayScale,
-            );
+            final hit = pick(d.localFocalPoint);
 
             final behaviorIntent = widget.viewportBehavior
                 ?.resolveDragStartSelection(
                   context,
                   behaviorCtx(),
-                  CanvasHitTestResult(leaf: hitLeaf, node: hit),
+                  hit,
                   d,
                 );
 
@@ -319,10 +290,11 @@ class _CanvasViewportState extends State<CanvasViewport> {
               return;
             }
 
-            if (hit != null) {
+            final target = hit.node;
+            if (target != null) {
               if (d.pointerCount == 1) {
-                widget.selection.selectItem(hit.id);
-                _startMoveTarget(hit.id, d.focalPoint);
+                widget.selection.selectItem(target.id);
+                _startMoveTarget(target.id, d.focalPoint);
               } else {
                 _stopMoveTarget();
               }
