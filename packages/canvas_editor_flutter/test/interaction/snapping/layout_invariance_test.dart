@@ -83,20 +83,15 @@ void main() {
       beforeGeometry.layoutBoundsWorldById,
     );
     final beforeSnaps = sceneObjectKeylines(
-      beforeScene,
       before,
       geometry: beforeGeometry,
     );
     final afterSnaps = sceneObjectKeylines(
-      afterScene,
       after,
       geometry: afterGeometry,
     );
     expect(beforeSnaps, isNotEmpty);
-    expect(
-      afterSnaps.map((c) => (c.kind, c.axis, c.pos)),
-      orderedEquals(beforeSnaps.map((c) => (c.kind, c.axis, c.pos))),
-    );
+    expect(afterSnaps, orderedEquals(beforeSnaps));
   });
 
   for (final extra in [const Affine2D.identity(), Affine2D.shear(.6, -.2)]) {
@@ -145,21 +140,16 @@ void main() {
         final afterGeometry = EditorGeometryIndex.fromComputed(after);
 
         final beforeSnaps = sceneObjectKeylines(
-          beforeScene,
           before,
           geometry: beforeGeometry,
         );
 
         final afterSnaps = sceneObjectKeylines(
-          afterScene,
           after,
           geometry: afterGeometry,
         );
 
-        expect(
-          afterSnaps.map((c) => (c.kind, c.axis, c.pos)),
-          orderedEquals(beforeSnaps.map((c) => (c.kind, c.axis, c.pos))),
-        );
+        expect(afterSnaps, orderedEquals(beforeSnaps));
       },
     );
   }
@@ -170,7 +160,7 @@ void main() {
     final computed = computeScene(scene, _services());
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
-    final candidates = sceneObjectKeylines(scene, computed, geometry: geometry);
+    final candidates = sceneObjectKeylines(computed, geometry: geometry);
 
     expect(candidates, isNotEmpty);
   });
@@ -189,7 +179,6 @@ void main() {
     final geometry = EditorGeometryIndex.fromComputed(computed);
 
     final candidates = sceneObjectKeylines(
-      scene,
       computed,
       geometry: geometry,
       ignoreIds: const {'unresolved', 'ignored-group'},

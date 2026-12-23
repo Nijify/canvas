@@ -20,8 +20,6 @@ import 'package:canvas_editor_flutter/src/interaction/picking/hit_test_scene.dar
     show pickTopAtScene;
 import 'package:canvas_editor_flutter/src/interaction/snapping/snap_scene.dart'
     show snapScene;
-import 'package:canvas_editor_flutter/src/interaction/snapping/snap_types.dart'
-    show SnapAxis, SnapCandidate, SnapConfig, SnapLine, SnapOptions;
 import 'package:canvas_editor_flutter/src/interaction/geometry/editor_geometry_index.dart'
     show EditorGeometryIndex;
 
@@ -35,8 +33,6 @@ class CanvasViewport extends StatefulWidget {
     required this.scale,
     required this.pan,
     required this.onPanZoom,
-    this.snapToGuides = true,
-    this.transientGuides = const [],
     required this.repaint,
     required this.selection,
     required this.controller,
@@ -52,9 +48,6 @@ class CanvasViewport extends StatefulWidget {
 
   final double scale;
   final Offset pan;
-
-  final bool snapToGuides;
-  final List<SnapCandidate> transientGuides;
 
   final EditorSelectionHost selection;
   final EditorController controller;
@@ -79,7 +72,7 @@ class CanvasViewport extends StatefulWidget {
 }
 
 class _SnapGuidesPainter extends CustomPainter {
-  final List<SnapLine> guides;
+  final List<Rect2D> guides;
 
   const _SnapGuidesPainter(this.guides);
 
@@ -92,16 +85,12 @@ class _SnapGuidesPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    for (final g in guides) {
-      final r = g.extentWorld;
-
-      if (g.axis == SnapAxis.x) {
-        final x = (r.left + r.right) / 2;
-        canvas.drawLine(Offset(x, r.top), Offset(x, r.bottom), p);
-      } else {
-        final y = (r.top + r.bottom) / 2;
-        canvas.drawLine(Offset(r.left, y), Offset(r.right, y), p);
-      }
+    for (final guide in guides) {
+      canvas.drawLine(
+        Offset(guide.left, guide.top),
+        Offset(guide.right, guide.bottom),
+        p,
+      );
     }
   }
 
@@ -114,7 +103,7 @@ class _SnapGuidesPainter extends CustomPainter {
 class _CanvasViewportState extends State<CanvasViewport> {
   ElementId? _draggingId;
   Offset? _dragStartScreen;
-  List<SnapLine> _guides = const [];
+  List<Rect2D> _guides = const [];
 
   bool _allowPinchZoom = false;
   double _scaleStartScale = 1.0;
@@ -131,8 +120,9 @@ class _CanvasViewportState extends State<CanvasViewport> {
     _dragBoundsStart = null;
   }
 
-  void _setGuides(List<SnapLine> next) {
-    setState(() => _guides = List<SnapLine>.from(next));
+  void _setGuides(List<Rect2D> next) {
+    if (listEquals(_guides, next)) return;
+    setState(() => _guides = next);
   }
 
   /// A movement target must still exist in both editor representations:
@@ -251,14 +241,10 @@ class _CanvasViewportState extends State<CanvasViewport> {
             widget.selection.selectItem(hit.node?.id);
           },
           onTapUp: (_) {
-            if (_guides.isNotEmpty) {
-              _setGuides(const []);
-            }
+            _setGuides(const []);
           },
           onTapCancel: () {
-            if (_guides.isNotEmpty) {
-              _setGuides(const []);
-            }
+            _setGuides(const []);
           },
           onScaleStart: (d) {
             _allowPinchZoom = d.pointerCount >= 2;
@@ -283,9 +269,7 @@ class _CanvasViewportState extends State<CanvasViewport> {
             if (behaviorIntent != null) {
               _applyDragStartIntent(behaviorIntent, d.focalPoint);
 
-              if (_guides.isNotEmpty) {
-                _setGuides(const []);
-              }
+              _setGuides(const []);
 
               return;
             }
@@ -302,9 +286,7 @@ class _CanvasViewportState extends State<CanvasViewport> {
               _stopMoveTarget();
               widget.selection.selectItem(null);
 
-              if (_guides.isNotEmpty) {
-                _setGuides(const []);
-              }
+              _setGuides(const []);
             }
           },
           onScaleUpdate: (d) {
@@ -318,9 +300,7 @@ class _CanvasViewportState extends State<CanvasViewport> {
               if (!_canMoveTarget(dragId)) {
                 _stopMoveTarget();
 
-                if (_guides.isNotEmpty) {
-                  _setGuides(const []);
-                }
+                _setGuides(const []);
 
                 return;
               }
@@ -341,9 +321,7 @@ class _CanvasViewportState extends State<CanvasViewport> {
                   Affine2D.translation(rawDelta.x, rawDelta.y),
                 );
 
-                if (_guides.isNotEmpty) {
-                  _setGuides(const []);
-                }
+                _setGuides(const []);
 
                 return;
               }
@@ -356,34 +334,12 @@ class _CanvasViewportState extends State<CanvasViewport> {
               );
 
               final res = snapScene(
-                doc: scene,
+                artboard: scene.artboardSize,
                 computed: computed,
                 geometry: geometry,
                 probeWorld: probe,
-                config: SnapConfig(
-                  options: SnapOptions(
-                    snapToKeylines: true,
-                    snapToGuides: widget.snapToGuides,
-                    snapToObjects: true,
-                    snapToGrid: false,
-                    toleranceScreenPx: 6.0,
-                    zoom: displayScale,
-                    showBothGuidesWhenClose: true,
-                    innerDualAxisTolFactor: 0.4,
-                  ),
-                  transientGuideCandidates: widget.transientGuides,
-                  guideFrameWorld: Rect2D.fromLTWH(
-                    0,
-                    0,
-                    scene.artboardSize.w,
-                    scene.artboardSize.h,
-                  ),
-                  // snap_index_scene already treats an ignored group ID as an
-                  // ignored subtree through DrawItem.groupStack.
-                  ignoreIds: <ElementId>{dragId},
-                  lockedAxis: null,
-                  gridStepWorld: null,
-                ),
+                zoom: displayScale,
+                ignoreIds: {dragId},
               );
 
               final snappedDelta = rawDelta + res.deltaWorld;
@@ -392,21 +348,12 @@ class _CanvasViewportState extends State<CanvasViewport> {
                 Affine2D.translation(snappedDelta.x, snappedDelta.y),
               );
 
-              if (res.guides.isEmpty) {
-                if (_guides.isNotEmpty) {
-                  _setGuides(const []);
-                }
-              } else if (!listEquals(_guides, res.guides)) {
-                _setGuides(res.guides);
-              }
-
+              _setGuides(res.guides);
               return;
             }
 
             if (!_allowPinchZoom) {
-              if (_guides.isNotEmpty) {
-                _setGuides(const []);
-              }
+              _setGuides(const []);
 
               return;
             }
@@ -421,17 +368,13 @@ class _CanvasViewportState extends State<CanvasViewport> {
 
             widget.onPanZoom(newScale, newPan);
 
-            if (_guides.isNotEmpty) {
-              _setGuides(const []);
-            }
+            _setGuides(const []);
           },
           onScaleEnd: (_) {
             _stopMoveTarget();
             _allowPinchZoom = false;
 
-            if (_guides.isNotEmpty) {
-              _setGuides(const []);
-            }
+            _setGuides(const []);
           },
           child: Transform(
             transform: Matrix4.identity()
