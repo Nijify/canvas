@@ -82,14 +82,8 @@ void main() {
       afterGeometry.layoutBoundsWorldById,
       beforeGeometry.layoutBoundsWorldById,
     );
-    final beforeSnaps = sceneObjectKeylines(
-      before,
-      geometry: beforeGeometry,
-    );
-    final afterSnaps = sceneObjectKeylines(
-      after,
-      geometry: afterGeometry,
-    );
+    final beforeSnaps = sceneObjectKeylines(before, geometry: beforeGeometry);
+    final afterSnaps = sceneObjectKeylines(after, geometry: afterGeometry);
     expect(beforeSnaps, isNotEmpty);
     expect(afterSnaps, orderedEquals(beforeSnaps));
   });
@@ -144,10 +138,7 @@ void main() {
           geometry: beforeGeometry,
         );
 
-        final afterSnaps = sceneObjectKeylines(
-          after,
-          geometry: afterGeometry,
-        );
+        final afterSnaps = sceneObjectKeylines(after, geometry: afterGeometry);
 
         expect(afterSnaps, orderedEquals(beforeSnaps));
       },

@@ -259,12 +259,7 @@ class _CanvasViewportState extends State<CanvasViewport> {
             final hit = pick(d.localFocalPoint);
 
             final behaviorIntent = widget.viewportBehavior
-                ?.resolveDragStartSelection(
-                  context,
-                  behaviorCtx(),
-                  hit,
-                  d,
-                );
+                ?.resolveDragStartSelection(context, behaviorCtx(), hit, d);
 
             if (behaviorIntent != null) {
               _applyDragStartIntent(behaviorIntent, d.focalPoint);

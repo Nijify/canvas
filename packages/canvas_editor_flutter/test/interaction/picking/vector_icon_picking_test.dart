@@ -89,7 +89,10 @@ void main() {
     expect(pick(const Vec2(0, 40)).leaf?.id, 'icon'); // Above fitted artwork.
     expect(pick(const Vec2(48, 48)).leaf?.id, 'icon');
     expect(pick(const Vec2(49, 0)).leaf?.id, 'under');
-    expect(pick(const Vec2(100, 0)).leaf?.id, 'under'); // Shadow is not a target.
+    expect(
+      pick(const Vec2(100, 0)).leaf?.id,
+      'under',
+    ); // Shadow is not a target.
     expect(pick(Vec2.zero).node?.id, 'group');
   });
 

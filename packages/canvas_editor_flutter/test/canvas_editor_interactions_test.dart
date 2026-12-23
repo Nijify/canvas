@@ -520,10 +520,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final viewport = find.byType(CanvasViewport);
-    final guides = find.descendant(
-      of: viewport,
-      matching: find.byType(CustomPaint),
-    ).last;
+    final guides = find
+        .descendant(of: viewport, matching: find.byType(CustomPaint))
+        .last;
     final gesture = await tester.startGesture(
       tester.getTopLeft(viewport) + const Offset(180, 100),
     );
@@ -672,53 +671,51 @@ void main() {
     expect(editor.controller.canUndo.value, isTrue);
   });
 
-  testWidgets(
-    'text shortcuts stay local until focus returns to the canvas',
-    (tester) async {
-      final editor = await _pumpEditor(
-        tester,
-        initialScene: _fixtureScene().copyWith(
-          children: [_textNode('a', 'Original')],
-        ),
-      );
-      editor.selection.selectItem('a');
-      await tester.pump();
+  testWidgets('text shortcuts stay local until focus returns to the canvas', (
+    tester,
+  ) async {
+    final editor = await _pumpEditor(
+      tester,
+      initialScene: _fixtureScene().copyWith(
+        children: [_textNode('a', 'Original')],
+      ),
+    );
+    editor.selection.selectItem('a');
+    await tester.pump();
 
-      final field = find.byType(InspectorTextField);
-      String text() {
-        final node = editor.controller.document.value.children.single;
-        return (node as TextNode).text;
-      }
+    final field = find.byType(InspectorTextField);
+    String text() {
+      final node = editor.controller.document.value.children.single;
+      return (node as TextNode).text;
+    }
 
-      // Allow Flutter to record the initial value before starting to type.
-      await tester.tap(field);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.enterText(field, 'Draft');
-      expect(text(), 'Draft');
+    // Allow Flutter to record the initial value before starting to type.
+    await tester.tap(field);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(field, 'Draft');
+    expect(text(), 'Draft');
 
-      // Undo while the document edit session is still open.
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      await tester.pump(const Duration(seconds: 1));
-      expect(editor.controller.canUndo.value, isFalse);
+    // Undo while the document edit session is still open.
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    await tester.pump(const Duration(seconds: 1));
+    expect(editor.controller.canUndo.value, isFalse);
 
-      await tester.enterText(field, 'Final');
-      await tester.pump(const Duration(seconds: 1));
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      expect(editor.controller.canRedo.value, isFalse);
-      await _historyShortcut(tester, redo: true);
-      expect(text(), 'Final');
+    await tester.enterText(field, 'Final');
+    await tester.pump(const Duration(seconds: 1));
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    expect(editor.controller.canRedo.value, isFalse);
+    await _historyShortcut(tester, redo: true);
+    expect(text(), 'Final');
 
-      Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
-      await tester.pump();
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      expect(editor.controller.canRedo.value, isTrue);
-    },
-    variant: TargetPlatformVariant.desktop(),
-  );
+    Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
+    await tester.pump();
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    expect(editor.controller.canRedo.value, isTrue);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('switching text elements starts a fresh local history', (
     tester,

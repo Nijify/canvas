@@ -585,7 +585,9 @@ void main() {
     });
   }
 
-  testWidgets('history commands leave a pending gesture intact', (tester) async {
+  testWidgets('history commands leave a pending gesture intact', (
+    tester,
+  ) async {
     final runtime = _buildSceneRuntime(_sceneWithText('First'));
     addTearDown(runtime.dispose);
     runtime.commitField<String>('t1', rt.CanvasFields.textContent, 'Second');
