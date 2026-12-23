@@ -161,7 +161,9 @@ final class _RecordingImages implements rt.CanvasImageAssetResolver {
   }
 
   @override
-  Future<Map<String, rt.Size2D>> resolveIntrinsicSizes(List<String> refs) async {
+  Future<Map<String, rt.Size2D>> resolveIntrinsicSizes(
+    List<String> refs,
+  ) async {
     dimensionRequests.addAll(refs);
     return const {};
   }
@@ -252,7 +254,9 @@ void main() {
     },
   );
 
-  testWidgets('loads image requirements independently of fonts', (tester) async {
+  testWidgets('loads image requirements independently of fonts', (
+    tester,
+  ) async {
     final extension = _SurfaceSeamExtension();
     final fonts = _RecordingFonts();
     final images = _RecordingImages();
@@ -279,7 +283,10 @@ void main() {
         home: SizedBox.expand(
           child: CanvasSceneEditor(
             initialScene: scene,
-            resources: canvasRuntimeResourcesForTest(fonts: fonts, images: images),
+            resources: canvasRuntimeResourcesForTest(
+              fonts: fonts,
+              images: images,
+            ),
             extensions: [extension],
           ),
         ),

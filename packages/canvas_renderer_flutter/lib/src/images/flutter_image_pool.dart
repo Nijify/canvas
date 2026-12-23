@@ -148,7 +148,8 @@ class FlutterImagePool {
     Map<ElementId, _RasterRequest> requests,
     Set<_RasterRequest> owned,
     Future<List<FlutterImageLoadFailure>> future,
-  })? _pendingPreload;
+  })?
+  _pendingPreload;
 
   bool _disposed = false;
 
@@ -174,8 +175,7 @@ class FlutterImagePool {
 
     if (removed.isEmpty) return;
 
-    final retained = HashSet<ui.Image>.identity()
-      ..addAll(_resources.values);
+    final retained = HashSet<ui.Image>.identity()..addAll(_resources.values);
     for (final image in removed) {
       if (!retained.contains(image)) image.dispose();
     }
@@ -187,7 +187,9 @@ class FlutterImagePool {
   ) {
     final changed =
         _images.length != next.length ||
-        next.entries.any((entry) => !identical(_images[entry.key], entry.value));
+        next.entries.any(
+          (entry) => !identical(_images[entry.key], entry.value),
+        );
 
     _images
       ..clear()
