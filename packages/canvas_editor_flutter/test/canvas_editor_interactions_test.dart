@@ -566,6 +566,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('arrangement shortcuts act on the current selection', (
+    tester,
+  ) async {
+    final scene = _twoShapeScene();
+    final editor = await _pumpEditor(
+      tester,
+      initialScene: scene.copyWith(
+        children: [...scene.children, _textNode('label', 'Label')],
+      ),
+    );
+
+    Future<void> press(LogicalKeyboardKey key, {bool shift = false}) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    Iterable<String> order() =>
+        editor.controller.document.value.children.map((node) => node.id);
+
+    await press(LogicalKeyboardKey.bracketRight);
+    expect(editor.controller.canUndo.value, isFalse);
+
+    editor.selection.selectItem('shape-1');
+    await press(LogicalKeyboardKey.bracketRight);
+    expect(order(), ['shape-2', 'shape-1', 'label']);
+    await press(LogicalKeyboardKey.bracketLeft);
+    expect(order(), ['shape-1', 'shape-2', 'label']);
+
+    editor.selection.selectItem('label');
+    await press(LogicalKeyboardKey.bracketLeft, shift: true);
+    expect(order(), ['label', 'shape-1', 'shape-2']);
+    await press(LogicalKeyboardKey.bracketRight, shift: true);
+    expect(order(), ['shape-1', 'shape-2', 'label']);
+    await _historyShortcut(tester);
+    expect(order(), ['label', 'shape-1', 'shape-2']);
+  });
+
   testWidgets('keyboard shortcuts route to undo and redo', (tester) async {
     final editor = await _pumpEditor(tester);
     editor.controller.applyEdit(

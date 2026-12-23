@@ -429,12 +429,24 @@ class _CanvasEditorSurfaceState<TSourceDocument>
             ScaffoldMessenger.of(ctx),
           );
 
+          final actionContext = EditorActionContext(
+            buildContext: ctx,
+            resources: _sessionResources,
+            ui: ui,
+            controller: controller,
+            selection: _selectionController,
+          );
+          final actions = EditorActionDispatcher(
+            context: actionContext,
+            actions: _actionsById,
+          );
+
           return LayoutBuilder(
             builder: (context, constraints) {
               final compactToolbar = constraints.maxWidth < 500;
 
               return CallbackShortcuts(
-                bindings: buildEditorShortcutBindings(ctx),
+                bindings: buildEditorShortcutBindings(actionContext),
                 child: Focus(
                   autofocus: true,
                   child: ValueListenableBuilder<ElementId?>(
@@ -451,19 +463,6 @@ class _CanvasEditorSurfaceState<TSourceDocument>
                                 canUndo: canUndo,
                                 canRedo: canRedo,
                                 hasSelection: selectedId != null,
-                              );
-
-                              final actionContext = EditorActionContext(
-                                buildContext: ctx,
-                                resources: _sessionResources,
-                                ui: ui,
-                                controller: controller,
-                                selection: _selectionController,
-                              );
-
-                              final actions = EditorActionDispatcher(
-                                context: actionContext,
-                                actions: _actionsById,
                               );
 
                               final inspectorFieldRowBuilder =
