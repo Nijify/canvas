@@ -91,7 +91,7 @@ class CanvasEditorScaffoldLayout extends StatelessWidget {
       );
     }
 
-    Widget buildCanvasOnly(BuildContext context, SceneEvaluation snap) {
+    Widget buildViewport(BuildContext context, SceneEvaluation snap) {
       final selection = context.read<SelectionController>();
 
       return CanvasViewportSurface(
@@ -116,19 +116,7 @@ class CanvasEditorScaffoldLayout extends StatelessWidget {
     }) {
       final selection = context.read<SelectionController>();
 
-      final canvas = CanvasViewportSurface(
-        selectionChromeMode: selectionChromeMode,
-        snap: snap,
-        camera: camera,
-        renderer: renderer,
-        repaint: repaint,
-        controller: controller,
-        selection: selection,
-        onViewportPx: onViewportPx,
-        cameraReady: cameraReady,
-        interactionPolicy: interactionPolicy,
-        viewportBehavior: viewportBehavior,
-      );
+      final canvas = buildViewport(context, snap);
 
       final inspector = Inspector(
         renderSnapshot: snap,
@@ -221,7 +209,7 @@ class CanvasEditorScaffoldLayout extends StatelessWidget {
               return Column(
                 children: [
                   ?header,
-                  Expanded(child: buildCanvasOnly(context, snap)),
+                  Expanded(child: buildViewport(context, snap)),
                   if (bottomChild != null) ...[
                     const Divider(height: 1),
                     SizedBox(height: bottomH, child: bottomChild),
@@ -237,7 +225,7 @@ class CanvasEditorScaffoldLayout extends StatelessWidget {
                     snap,
                     availableWidth: constraints.maxWidth,
                   )
-                : buildCanvasOnly(context, snap);
+                : buildViewport(context, snap);
 
             return Scaffold(
               appBar: shell.showDefaultAppBar

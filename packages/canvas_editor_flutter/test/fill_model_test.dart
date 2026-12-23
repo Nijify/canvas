@@ -311,9 +311,8 @@ void main() {
         GradientStop(offset: 1, color: 0xFFFFFFFF),
       ],
     );
-    final initial = _sceneWithChildren(
-      const [],
-    ).copyWith(backgroundFill: CanvasFill.gradient(authored));
+    final initial = _sceneWithChildren(const [])
+        .copyWith(backgroundFill: CanvasFill.gradient(authored));
     final runtime = _buildRuntime(
       initial,
       scenePreparer: (scene, _) => scene.copyWith(backgroundFill: gradient),
@@ -356,9 +355,8 @@ void main() {
   testWidgets('stale gradient controls cannot restore a replaced fill', (
     tester,
   ) async {
-    final initial = _sceneWithChildren(
-      const [],
-    ).copyWith(backgroundFill: gradient);
+    final initial = _sceneWithChildren(const [])
+        .copyWith(backgroundFill: gradient);
     final runtime = _buildRuntime(initial);
     addTearDown(runtime.dispose);
     await _showFillEditor(tester, runtime);

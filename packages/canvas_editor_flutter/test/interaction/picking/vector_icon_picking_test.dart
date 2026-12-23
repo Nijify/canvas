@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:canvas_core/canvas_core_runtime.dart';
+import 'package:canvas_editor_flutter/src/interaction/canvas_viewport_behavior.dart'
+    show CanvasHitTestResult;
 import 'package:canvas_editor_flutter/src/interaction/geometry/editor_geometry_index.dart';
 import 'package:canvas_editor_flutter/src/interaction/picking/hit_test_scene.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,20 +79,21 @@ void main() {
       CoreServices(textMeasurer: _NoText(), icons: _Icons()),
     );
     final geometry = EditorGeometryIndex.fromComputed(computed);
-    Node? pick(Vec2 point, {bool leaf = true}) => pickTopAtScene(
-      scene,
+    CanvasHitTestResult pick(Vec2 point) => pickTopAtScene(
       point,
       computed: computed,
       geometry: geometry,
-      selectLeaf: leaf,
       minPathHitSlopScreenPx: 0,
     );
-    expect(pick(Vec2.zero)?.id, 'icon'); // Filled-path hole.
-    expect(pick(const Vec2(0, 40))?.id, 'icon'); // Above fitted artwork.
-    expect(pick(const Vec2(48, 48))?.id, 'icon');
-    expect(pick(const Vec2(49, 0))?.id, 'under');
-    expect(pick(const Vec2(100, 0))?.id, 'under'); // Shadow is not a target.
-    expect(pick(Vec2.zero, leaf: false)?.id, 'group');
+    expect(pick(Vec2.zero).leaf?.id, 'icon'); // Filled-path hole.
+    expect(pick(const Vec2(0, 40)).leaf?.id, 'icon'); // Above fitted artwork.
+    expect(pick(const Vec2(48, 48)).leaf?.id, 'icon');
+    expect(pick(const Vec2(49, 0)).leaf?.id, 'under');
+    expect(
+      pick(const Vec2(100, 0)).leaf?.id,
+      'under',
+    ); // Shadow is not a target.
+    expect(pick(Vec2.zero).node?.id, 'group');
   });
 
   test('square picking follows nested rotation and nonuniform reflection', () {
@@ -110,13 +113,12 @@ void main() {
       return Vec2(point.x, point.y);
     }
 
-    Node? pick(Vec2 local) => pickLeafTopAtScene(
-      scene,
+    Node? pick(Vec2 local) => pickTopAtScene(
       world(local),
       computed: computed,
       geometry: geometry,
       minPathHitSlopScreenPx: 0,
-    );
+    ).leaf;
     expect(pick(Vec2.zero)?.id, 'icon');
     expect(pick(const Vec2(0, 40))?.id, 'icon');
     expect(pick(const Vec2(47, -47))?.id, 'icon');

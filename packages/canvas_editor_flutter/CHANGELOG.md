@@ -1,3 +1,11 @@
+## 0.26.1
+
+- Resolve the hit leaf and its selectable group in one pass for taps and drags.
+- Simplify object and artboard snapping and skip redundant guide updates.
+- Clear alignment guides when a drag update is rejected.
+- Share layer arrangement actions between toolbar and keyboard shortcuts.
+- Simplify internal history, inspector, and viewport code.
+
 ## 0.26.0
 
 - Make undo and redo transitions atomic, preserving document and history state

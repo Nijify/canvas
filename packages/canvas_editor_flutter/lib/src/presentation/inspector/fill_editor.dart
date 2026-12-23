@@ -33,78 +33,40 @@ class FillFieldIds {
   const FillFieldIds._({
     required this.field,
     required this.fallbackColor,
-    required this.kindTitle,
-    required this.solidTitle,
-    required this.solidLabel,
-    required this.grad1Title,
-    required this.grad1Label,
-    required this.grad2Title,
-    required this.grad2Label,
-    required this.angleTitle,
-  });
+    this.solidTitle = 'Color',
+  }) : solidLabel = solidTitle;
 
   final rt.CanvasFieldKey field;
   final rt.Color32 fallbackColor;
 
-  final String kindTitle;
+  final String kindTitle = 'Fill Type';
   final String solidTitle;
   final String solidLabel;
-  final String grad1Title;
-  final String grad1Label;
-  final String grad2Title;
-  final String grad2Label;
-  final String angleTitle;
+  final String grad1Title = 'Start Color';
+  final String grad1Label = 'Start Color';
+  final String grad2Title = 'End Color';
+  final String grad2Label = 'End Color';
+  final String angleTitle = 'Angle';
 
   static const text = FillFieldIds._(
     field: rt.CanvasFields.textFill,
     fallbackColor: 0xFF111111,
-    kindTitle: 'Fill Type',
-    solidTitle: 'Color',
-    solidLabel: 'Color',
-    grad1Title: 'Start Color',
-    grad1Label: 'Start Color',
-    grad2Title: 'End Color',
-    grad2Label: 'End Color',
-    angleTitle: 'Angle',
   );
 
   static const icon = FillFieldIds._(
     field: rt.CanvasFields.iconFill,
     fallbackColor: 0xFF111111,
-    kindTitle: 'Fill Type',
-    solidTitle: 'Color',
-    solidLabel: 'Color',
-    grad1Title: 'Start Color',
-    grad1Label: 'Start Color',
-    grad2Title: 'End Color',
-    grad2Label: 'End Color',
-    angleTitle: 'Angle',
   );
 
   static const path = FillFieldIds._(
     field: rt.CanvasFields.pathFill,
     fallbackColor: 0xFF000000,
-    kindTitle: 'Fill Type',
     solidTitle: 'Fill Color',
-    solidLabel: 'Fill Color',
-    grad1Title: 'Start Color',
-    grad1Label: 'Start Color',
-    grad2Title: 'End Color',
-    grad2Label: 'End Color',
-    angleTitle: 'Angle',
   );
 
   static const background = FillFieldIds._(
     field: rt.CanvasFields.sceneBackgroundFill,
     fallbackColor: 0xFF000000,
-    kindTitle: 'Fill Type',
-    solidTitle: 'Color',
-    solidLabel: 'Color',
-    grad1Title: 'Start Color',
-    grad1Label: 'Start Color',
-    grad2Title: 'End Color',
-    grad2Label: 'End Color',
-    angleTitle: 'Angle',
   );
 }
 

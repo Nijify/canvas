@@ -498,6 +498,56 @@ void main() {
     },
   );
 
+  testWidgets('rejected drag updates clear snap guides', (tester) async {
+    final hostSize = ValueNotifier<Size>(const Size(1400, 900));
+    addTearDown(hostSize.dispose);
+    final scene = _twoShapeScene();
+    final editor = await _pumpResizableEditor(
+      tester,
+      hostSize: hostSize,
+      initialScene: scene.copyWith(
+        children: [Node.group(id: 'parent', children: scene.children)],
+      ),
+      extensions: const [
+        StaticEditorExtension<CanvasSceneDocument>(
+          surfaceFeatures: EditorSurfaceFeatures(
+            viewportBehavior: _ForceTargetMoveBehavior('shape-2'),
+          ),
+        ),
+      ],
+    );
+    editor.camera.setPanZoom(newScale: 1, newPan: Offset.zero);
+    await tester.pumpAndSettle();
+
+    final viewport = find.byType(CanvasViewport);
+    final guides = find
+        .descendant(of: viewport, matching: find.byType(CustomPaint))
+        .last;
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(viewport) + const Offset(180, 100),
+    );
+    await gesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-45, 0));
+    await tester.pump();
+
+    // The dragged shape is aligned with the horizontal artboard center.
+    expect(guides, paints..line());
+    final controller = editor.controller;
+    final local = findById(controller.document.value, 'shape-2')!.xf;
+
+    // Changing the parent invalidates the gesture's original coordinate frame.
+    controller.updateTransform('parent', Affine2D.translation(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-10, 0));
+    await tester.pump();
+    expect(findById(controller.document.value, 'shape-2')!.xf, local);
+    expect(guides, isNot(paints..line()));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('drag uses raw delta when rendered bounds are unavailable', (
     tester,
   ) async {
@@ -566,6 +616,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('arrangement shortcuts act on the current selection', (
+    tester,
+  ) async {
+    final scene = _twoShapeScene();
+    final editor = await _pumpEditor(
+      tester,
+      initialScene: scene.copyWith(
+        children: [...scene.children, _textNode('label', 'Label')],
+      ),
+    );
+
+    Future<void> press(LogicalKeyboardKey key, {bool shift = false}) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    Iterable<String> order() =>
+        editor.controller.document.value.children.map((node) => node.id);
+
+    await press(LogicalKeyboardKey.bracketRight);
+    expect(editor.controller.canUndo.value, isFalse);
+
+    editor.selection.selectItem('shape-1');
+    await press(LogicalKeyboardKey.bracketRight);
+    expect(order(), ['shape-2', 'shape-1', 'label']);
+    await press(LogicalKeyboardKey.bracketLeft);
+    expect(order(), ['shape-1', 'shape-2', 'label']);
+
+    editor.selection.selectItem('label');
+    await press(LogicalKeyboardKey.bracketLeft, shift: true);
+    expect(order(), ['label', 'shape-1', 'shape-2']);
+    await press(LogicalKeyboardKey.bracketRight, shift: true);
+    expect(order(), ['shape-1', 'shape-2', 'label']);
+    await _historyShortcut(tester);
+    expect(order(), ['label', 'shape-1', 'shape-2']);
+  });
+
   testWidgets('keyboard shortcuts route to undo and redo', (tester) async {
     final editor = await _pumpEditor(tester);
     editor.controller.applyEdit(
@@ -580,53 +671,51 @@ void main() {
     expect(editor.controller.canUndo.value, isTrue);
   });
 
-  testWidgets(
-    'text shortcuts stay local until focus returns to the canvas',
-    (tester) async {
-      final editor = await _pumpEditor(
-        tester,
-        initialScene: _fixtureScene().copyWith(
-          children: [_textNode('a', 'Original')],
-        ),
-      );
-      editor.selection.selectItem('a');
-      await tester.pump();
+  testWidgets('text shortcuts stay local until focus returns to the canvas', (
+    tester,
+  ) async {
+    final editor = await _pumpEditor(
+      tester,
+      initialScene: _fixtureScene().copyWith(
+        children: [_textNode('a', 'Original')],
+      ),
+    );
+    editor.selection.selectItem('a');
+    await tester.pump();
 
-      final field = find.byType(InspectorTextField);
-      String text() {
-        final node = editor.controller.document.value.children.single;
-        return (node as TextNode).text;
-      }
+    final field = find.byType(InspectorTextField);
+    String text() {
+      final node = editor.controller.document.value.children.single;
+      return (node as TextNode).text;
+    }
 
-      // Allow Flutter to record the initial value before starting to type.
-      await tester.tap(field);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.enterText(field, 'Draft');
-      expect(text(), 'Draft');
+    // Allow Flutter to record the initial value before starting to type.
+    await tester.tap(field);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(field, 'Draft');
+    expect(text(), 'Draft');
 
-      // Undo while the document edit session is still open.
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      await tester.pump(const Duration(seconds: 1));
-      expect(editor.controller.canUndo.value, isFalse);
+    // Undo while the document edit session is still open.
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    await tester.pump(const Duration(seconds: 1));
+    expect(editor.controller.canUndo.value, isFalse);
 
-      await tester.enterText(field, 'Final');
-      await tester.pump(const Duration(seconds: 1));
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      expect(editor.controller.canRedo.value, isFalse);
-      await _historyShortcut(tester, redo: true);
-      expect(text(), 'Final');
+    await tester.enterText(field, 'Final');
+    await tester.pump(const Duration(seconds: 1));
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    expect(editor.controller.canRedo.value, isFalse);
+    await _historyShortcut(tester, redo: true);
+    expect(text(), 'Final');
 
-      Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
-      await tester.pump();
-      await _historyShortcut(tester);
-      expect(text(), 'Original');
-      expect(editor.controller.canRedo.value, isTrue);
-    },
-    variant: TargetPlatformVariant.desktop(),
-  );
+    Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
+    await tester.pump();
+    await _historyShortcut(tester);
+    expect(text(), 'Original');
+    expect(editor.controller.canRedo.value, isTrue);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('switching text elements starts a fresh local history', (
     tester,

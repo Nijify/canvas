@@ -217,22 +217,6 @@ Widget _buildImageInspectorPanel({
   );
 }
 
-class ImageInspectorPanel extends StatelessWidget {
-  const ImageInspectorPanel({
-    super.key,
-    required this.nodeId,
-    required this.inspector,
-  });
-
-  final ElementId nodeId;
-  final InspectorContext inspector;
-
-  @override
-  Widget build(BuildContext context) {
-    return _buildImageInspectorPanel(nodeId: nodeId, inspector: inspector);
-  }
-}
-
 /// Source-independent image layout controls.
 ///
 /// This is intentionally not a full inspector panel or an [InspectorCard].
