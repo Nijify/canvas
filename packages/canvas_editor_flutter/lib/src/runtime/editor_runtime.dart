@@ -9,7 +9,7 @@
 // - Custom document behavior is injected through a canonical adapter.
 // - Ephemeral transform updates remain runtime-owned for gesture batching.
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
-import 'package:canvas_editor_flutter/src/runtime/history/txn_history_manager.dart';
+import 'package:canvas_editor_flutter/src/runtime/history/history.dart';
 import 'package:canvas_editor_flutter/src/runtime/pipeline/render_pipeline_driver.dart';
 import 'package:canvas_editor_flutter/src/editor_api.dart';
 import 'package:canvas_editor_flutter/src/editor_field_codecs.dart';
@@ -40,19 +40,7 @@ final class EditorRuntime<TSourceDocument>
     final normalizedInitial = _replaceBase(initial, _adapter.getBase(initial));
     _sourceListenable = ValueNotifier<TSourceDocument>(normalizedInitial);
 
-    _history = TxnHistoryManager<TSourceDocument>(
-      initial: normalizedInitial,
-      maxHistory: maxHistory,
-      onCapabilitiesChanged: (canUndo, canRedo) {
-        if (_canUndoListenable.value != canUndo) {
-          _canUndoListenable.value = canUndo;
-        }
-
-        if (_canRedoListenable.value != canRedo) {
-          _canRedoListenable.value = canRedo;
-        }
-      },
-    );
+    _history = History<TSourceDocument>(normalizedInitial, limit: maxHistory);
 
     _documentListenable = ValueNotifier<rt.CanvasSceneDocument>(
       _adapter.getBase(normalizedInitial),
@@ -96,15 +84,14 @@ final class EditorRuntime<TSourceDocument>
 
   final Map<rt.CanvasFieldKey, FieldCodec> _extraFieldCodecs;
 
-  VoidCallback? _endActiveSession;
-
   bool _disposed = false;
 
   // --------------------------------------------------------------------------
   // Shared components
   // --------------------------------------------------------------------------
 
-  late final TxnHistoryManager<TSourceDocument> _history;
+  late History<TSourceDocument> _history;
+  _EditSession<TSourceDocument>? _session;
   late final RenderPipelineDriver<TSourceDocument> _pipeline;
 
   // Render output surface
@@ -129,7 +116,10 @@ final class EditorRuntime<TSourceDocument>
       _adapter.getBase(_sourceListenable.value);
 
   /// Latest canonical state, including in-flight ephemeral gesture updates.
-  TSourceDocument get _presentSourceDocument => _history.present;
+  TSourceDocument get _presentSourceDocument {
+    final session = _session;
+    return session == null ? _history.present : session.document;
+  }
 
   @override
   rt.CanvasSceneDocument resolveSceneForOutput() {
@@ -162,7 +152,7 @@ final class EditorRuntime<TSourceDocument>
     if (_disposed) return;
     _disposed = true;
 
-    _endActiveSession?.call();
+    _session?.end();
 
     _pipeline.dispose();
     _canUndoListenable.dispose();
@@ -175,59 +165,75 @@ final class EditorRuntime<TSourceDocument>
   // Undo/redo
   // --------------------------------------------------------------------------
 
+  void _syncHistoryCapabilities() {
+    _canUndoListenable.value = _session == null && _history.canUndo;
+    _canRedoListenable.value = _session == null && _history.canRedo;
+  }
+
   @override
   void undo() {
-    if (!_history.canUndo) return;
-
-    _history.undo();
-    _pipeline.applySourceDocument(_history.present);
+    if (_session == null) _applyHistory(_history.undo());
   }
 
   @override
   void redo() {
-    if (!_history.canRedo) return;
-
-    _history.redo();
-    _pipeline.applySourceDocument(_history.present);
+    if (_session == null) _applyHistory(_history.redo());
   }
 
-  // --------------------------------------------------------------------------
-  // Edit sessions (gesture batching)
-  // --------------------------------------------------------------------------
+  // History is immutable. Keep the current stacks and published scene intact
+  // if resolving, preparing or evaluating the candidate fails.
+  void _applyHistory(History<TSourceDocument> next) {
+    if (identical(next, _history)) return;
+    final prepared = _pipeline.prepare(next.present);
+    _history = next;
+    _syncHistoryCapabilities();
+    _pipeline.applySourceDocument(next.present, prepared: prepared);
+  }
 
   @override
   VoidCallback beginEditSession() {
-    final active = _endActiveSession;
-    if (active != null) return active;
+    final active = _session;
+    if (active != null) return active.end;
 
     _pipeline.flushPending();
-    _history.beginTransaction();
+    late final _EditSession<TSourceDocument> session;
+    session = _EditSession(_history.present, () {
+      if (!identical(_session, session)) return;
 
-    late final VoidCallback endSession;
-
-    endSession = () {
-      if (!identical(_endActiveSession, endSession)) return;
-
-      _endActiveSession = null;
-      _history.endTransaction();
-    };
-
-    _endActiveSession = endSession;
-    return endSession;
+      _session = null;
+      // The session has already prepared each edit. Closing only records the
+      // final value, preserving any frame scheduled by the last transform.
+      if (session.document != _history.present) {
+        _history = _history.withPresent(session.document);
+      }
+      _syncHistoryCapabilities();
+    });
+    _session = session;
+    _syncHistoryCapabilities();
+    return session.end;
   }
 
-  // --------------------------------------------------------------------------
-  // Internal write helpers
-  // --------------------------------------------------------------------------
-
-  void _commit(TSourceDocument Function(TSourceDocument) operation) {
-    final previous = _history.present;
+  void _commit(
+    TSourceDocument Function(TSourceDocument) operation, {
+    bool scheduleSnapshot = false,
+  }) {
+    final previous = _presentSourceDocument;
     final next = operation(previous);
     if (identical(next, previous) || next == previous) return;
-    // Evaluate before adopting history so failed arithmetic/preparation is atomic.
+
+    final session = _session;
+    if (session == null) {
+      _applyHistory(_history.withPresent(next));
+      return;
+    }
+
     final prepared = _pipeline.prepare(next);
-    _history.applyOp((_) => next, pushHistory: true);
-    _pipeline.applySourceDocument(next, prepared: prepared);
+    session.document = next;
+    _pipeline.applySourceDocument(
+      next,
+      scheduleSnapshot: scheduleSnapshot,
+      prepared: prepared,
+    );
   }
 
   @override
@@ -248,23 +254,6 @@ final class EditorRuntime<TSourceDocument>
 
       return candidate;
     });
-  }
-
-  void _applyEphemeral(TSourceDocument next) {
-    assert(
-      _endActiveSession != null,
-      'Ephemeral updates must run inside an edit session.',
-    );
-
-    final previous = _history.present;
-    if (identical(next, previous) || next == previous) return;
-    final prepared = _pipeline.prepare(next);
-    final current = _history.applyOp((_) => next, pushHistory: false);
-    _pipeline.applySourceDocument(
-      current,
-      scheduleSnapshot: true,
-      prepared: prepared,
-    );
   }
 
   @override
@@ -337,13 +326,17 @@ final class EditorRuntime<TSourceDocument>
 
   @override
   void updateTransform(rt.ElementId id, rt.Affine2D local) {
-    final document = _presentSourceDocument;
-    final base = rt.SceneTreeOps.replaceNodeXf(
-      _adapter.getBase(document),
-      id,
-      local,
-    );
-    _applyEphemeral(_replaceBase(document, base));
+    if (_session == null) {
+      throw StateError('Transforms require an active edit session.');
+    }
+    _commit((document) {
+      final base = rt.SceneTreeOps.replaceNodeXf(
+        _adapter.getBase(document),
+        id,
+        local,
+      );
+      return _replaceBase(document, base);
+    }, scheduleSnapshot: true);
   }
 
   T _readEffectiveOrBase<T>({
@@ -556,4 +549,11 @@ final class EditorRuntime<TSourceDocument>
       return update(currentCanonicalValue as T);
     });
   }
+}
+
+final class _EditSession<T> {
+  _EditSession(this.document, this.end);
+
+  T document;
+  final VoidCallback end;
 }
