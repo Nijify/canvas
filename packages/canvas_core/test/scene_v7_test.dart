@@ -68,10 +68,10 @@ void main() {
     final scene = decodeCanvasScene(wire);
     expect(scene.assets, isEmpty);
 
-    wire['assets'] = <String, Object?>{};
-    final restored = decodeCanvasScene(wire);
-    expect(restored, scene);
-    expect(encodeCanvasScene(restored).containsKey('assets'), isFalse);
+    final withEmptyAssets = {...wire, 'assets': <String, Object?>{}};
+    final restored = decodeCanvasScene(withEmptyAssets);
+    expect(restored.assets, isEmpty);
+    expect(encodeCanvasScene(restored), wire);
   });
 
   test('v7 rejects an explicit null asset registry', () {
