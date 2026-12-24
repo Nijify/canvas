@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/formats/scene_v3.dart
 import 'legacy_scene_wire.dart';
 
 /// Historical v3 wire format, independent of current runtime geometry.

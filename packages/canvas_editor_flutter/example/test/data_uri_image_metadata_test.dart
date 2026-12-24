@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/test/data_uri_image_metadata_test.dart
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;

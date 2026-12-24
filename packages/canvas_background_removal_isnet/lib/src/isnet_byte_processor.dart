@@ -1,3 +1,4 @@
+// Path: packages/canvas_background_removal_isnet/lib/src/isnet_byte_processor.dart
 import 'dart:typed_data';
 
 import 'package:canvas_background_removal/background_removal.dart';

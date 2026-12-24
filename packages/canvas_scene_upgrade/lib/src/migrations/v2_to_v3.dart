@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v2_to_v3.dart
 import 'package:canvas_scene_upgrade/src/formats/scene_v2.dart';
 import 'package:canvas_scene_upgrade/src/formats/scene_v3.dart';
 import 'package:canvas_scene_upgrade/src/json_vec2.dart';

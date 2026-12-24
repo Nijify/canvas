@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/lib/data_uri_image_metadata.dart
 import 'dart:ui' as ui;
 
 import 'package:canvas_core/canvas_core_runtime.dart' show Size2D;

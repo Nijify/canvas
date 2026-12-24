@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/runtime/render/scene_evaluation.dart
 import 'package:canvas_core/src/algorithms/export/content_bounds.dart'
     show computePaddedContentBounds;
 import 'package:canvas_core/src/algorithms/export/content_bounds_policy.dart'

@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v1_to_v2.dart
 import 'dart:math' as math;
 
 import 'package:canvas_scene_upgrade/src/formats/scene_v1.dart';

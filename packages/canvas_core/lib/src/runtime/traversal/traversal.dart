@@ -1,4 +1,4 @@
-// Path: lib/src/runtime/traversal/traversal.dart
+// Path: packages/canvas_core/lib/src/runtime/traversal/traversal.dart
 
 import 'package:canvas_core/src/foundation/ids.dart' show ElementId;
 import 'package:canvas_core/src/runtime/model/node_model.dart';

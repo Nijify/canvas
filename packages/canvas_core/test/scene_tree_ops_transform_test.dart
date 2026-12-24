@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/scene_tree_ops_transform_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:test/test.dart';
 

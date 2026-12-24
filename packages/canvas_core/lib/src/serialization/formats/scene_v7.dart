@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/serialization/formats/scene_v7.dart
 import 'package:canvas_core/src/serialization/scene_format.dart';
 
 /// Checks wire structure before generated decoding can discard unknown fields

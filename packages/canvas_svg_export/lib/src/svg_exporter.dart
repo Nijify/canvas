@@ -1,3 +1,4 @@
+// Path: packages/canvas_svg_export/lib/src/svg_exporter.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 
 import 'svg_export_result.dart';

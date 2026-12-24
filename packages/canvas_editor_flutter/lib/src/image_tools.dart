@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/image_tools.dart
 /// Broad, editor-relevant failure classification for background removal.
 ///
 /// Hosts may have substantially richer internal failure types. They should map

@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/runtime/history/history.dart
 /// Immutable editor history with at most [limit] past states.
 class History<S> {
   /// Create a new history with an initial [present] state.

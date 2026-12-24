@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/example/canvas_renderer_flutter_example.dart
 import 'package:canvas_core/canvas_core.dart';
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
 import 'package:material_ui/material_ui.dart';

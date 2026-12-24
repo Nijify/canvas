@@ -1,4 +1,4 @@
-// Path: lib/src/foundation/geometry/geometry_ext.dart
+// Path: packages/canvas_core/lib/src/foundation/geometry/geometry_ext.dart
 
 import 'dart:math' as math;
 

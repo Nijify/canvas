@@ -1,4 +1,4 @@
-// Path: lib/canvas_renderer_flutter_image_providers.dart
+// Path: packages/canvas_renderer_flutter/lib/canvas_renderer_flutter_image_providers.dart
 //
 // Optional ImageProvider helpers for canvas_renderer_flutter.
 //

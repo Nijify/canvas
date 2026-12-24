@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/runtime/resources/scene_image_assets.dart
 import 'package:canvas_core/src/foundation/ids.dart' show CanvasAssetId;
 import 'package:canvas_core/src/runtime/model/node_model.dart' show ImageNode;
 import 'package:canvas_core/src/runtime/model/scene_document.dart';

@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/test/interaction/picking/vector_icon_picking_test.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/canvas_core_runtime.dart';

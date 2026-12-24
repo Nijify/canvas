@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/test/flutter_file_image_provider_test.dart
 import 'dart:io' show Platform;
 
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter_image_providers.dart';

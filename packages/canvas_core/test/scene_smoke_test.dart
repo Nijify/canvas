@@ -1,4 +1,4 @@
-// Path: test/scene_smoke_test.dart
+// Path: packages/canvas_core/test/scene_smoke_test.dart
 
 import 'package:test/test.dart';
 

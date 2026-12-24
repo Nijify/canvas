@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/test/historical_validation_test.dart
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';

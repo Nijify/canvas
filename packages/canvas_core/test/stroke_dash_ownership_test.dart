@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/stroke_dash_ownership_test.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core_runtime.dart';

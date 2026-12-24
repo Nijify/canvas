@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/test/editor_host_capabilities_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_editor_flutter/canvas_editor_flutter.dart';
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'

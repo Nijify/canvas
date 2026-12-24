@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/presentation/shortcuts/editor_shortcuts.dart
 import 'package:canvas_editor_flutter/src/presentation/actions/editor_actions.dart'
     show EditorActionContext;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;

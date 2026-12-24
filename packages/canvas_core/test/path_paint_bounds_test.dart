@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/path_paint_bounds_test.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/canvas_core_runtime.dart';

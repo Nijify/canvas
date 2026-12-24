@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/example/canvas_core_example.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core.dart';

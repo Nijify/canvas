@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/lib/src/flutter_source_underlay_renderer.dart
 import 'dart:ui' as ui;
 
 import 'package:canvas_core/canvas_core_runtime.dart';

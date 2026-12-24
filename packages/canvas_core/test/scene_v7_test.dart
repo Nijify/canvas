@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/scene_v7_test.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core_runtime.dart';

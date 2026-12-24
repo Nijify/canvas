@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/algorithms/layout/node_geometry.dart
 import 'package:canvas_core/src/path/path_compile.dart';
 import 'package:canvas_core/src/algorithms/layout/image_fit.dart'
     show ImagePlacement, imageSrcDst;

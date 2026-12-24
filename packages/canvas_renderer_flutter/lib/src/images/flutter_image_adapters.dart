@@ -1,4 +1,4 @@
-// Path: lib/src/images/flutter_image_adapters.dart
+// Path: packages/canvas_renderer_flutter/lib/src/images/flutter_image_adapters.dart
 // Flutter ImageProvider adapter utilities.
 //
 // These helpers are shared by FlutterImagePool and the optional public

@@ -1,4 +1,4 @@
-// Path: lib/src/flutter_mappers.dart
+// Path: packages/canvas_renderer_flutter/lib/src/flutter_mappers.dart
 
 import 'dart:ui' as ui;
 import 'package:canvas_core/canvas_core_runtime.dart';

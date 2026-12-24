@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/test/flutter_canvas_png_renderer_test.dart
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';

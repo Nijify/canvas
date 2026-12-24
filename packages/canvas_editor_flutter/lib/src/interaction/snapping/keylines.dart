@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/interaction/snapping/keylines.dart
 import 'package:canvas_core/canvas_core_runtime.dart' show Rect2D, Size2D;
 import 'package:canvas_editor_flutter/src/interaction/snapping/snap_types.dart';
 

@@ -1,3 +1,4 @@
+// Path: packages/canvas_background_removal/lib/src/background_removal_provider.dart
 import 'dart:typed_data';
 
 /// The native/model provider operates only on encoded bytes. Validation,

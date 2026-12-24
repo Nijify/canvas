@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/formats/legacy_scene_wire.dart
 /// Shared wire checks for explicit upgrades of v3 through v5 scenes.
 /// Keep these independent of the current canvas_core scene format.
 void validateLegacySceneWire(

@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/upgrade_scene.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core_runtime.dart'

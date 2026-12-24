@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/test/inspector_controls_test.dart
 import 'package:canvas_editor_flutter/src/presentation/inspector/controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

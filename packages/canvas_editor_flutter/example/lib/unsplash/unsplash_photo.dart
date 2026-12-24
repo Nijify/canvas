@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/lib/unsplash/unsplash_photo.dart
 import 'package:canvas_core/canvas_core_runtime.dart' show Size2D;
 import 'package:canvas_editor_flutter/asset_library.dart';
 

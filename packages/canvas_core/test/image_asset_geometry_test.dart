@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/image_asset_geometry_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:test/test.dart';
 

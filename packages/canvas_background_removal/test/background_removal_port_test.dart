@@ -1,3 +1,4 @@
+// Path: packages/canvas_background_removal/test/background_removal_port_test.dart
 import 'dart:convert';
 import 'dart:typed_data';
 

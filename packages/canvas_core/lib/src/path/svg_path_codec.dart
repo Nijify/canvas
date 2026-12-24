@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/path/svg_path_codec.dart
 import 'package:canvas_core/src/foundation/core_types.dart' show Vec2;
 import 'package:canvas_core/src/path/path_ir.dart';
 import 'package:path_parsing/path_parsing.dart' as svg;

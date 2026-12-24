@@ -1,4 +1,4 @@
-// Path: lib/src/images/flutter_file_image_provider.dart
+// Path: packages/canvas_renderer_flutter/lib/src/images/flutter_file_image_provider.dart
 // Conditional file-backed ImageProvider bridge.
 
 import 'package:canvas_renderer_flutter/src/images/flutter_file_image_provider_unsupported.dart'

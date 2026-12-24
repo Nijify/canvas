@@ -1,4 +1,4 @@
-// Path: lib/src/runtime/resources/scene_font_families.dart
+// Path: packages/canvas_core/lib/src/runtime/resources/scene_font_families.dart
 
 import 'package:canvas_core/src/runtime/model/node_model.dart' show TextNode;
 import 'package:canvas_core/src/runtime/model/scene_document.dart'

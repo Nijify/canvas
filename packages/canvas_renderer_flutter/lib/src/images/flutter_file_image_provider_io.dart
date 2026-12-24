@@ -1,4 +1,4 @@
-// Path: lib/src/images/flutter_file_image_provider_io.dart
+// Path: packages/canvas_renderer_flutter/lib/src/images/flutter_file_image_provider_io.dart
 // IO-platform file-backed ImageProvider implementation.
 
 import 'dart:io' show File, Platform;

@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/test/unsplash/unsplash_photo_test.dart
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_photo.dart';
 import 'package:flutter_test/flutter_test.dart';
 

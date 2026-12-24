@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v4_to_v5.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 
 import '../formats/scene_v4.dart';

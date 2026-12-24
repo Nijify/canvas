@@ -1,4 +1,4 @@
-// Path: lib/src/runtime/model/node_editing.dart
+// Path: packages/canvas_core/lib/src/runtime/model/node_editing.dart
 
 library;
 

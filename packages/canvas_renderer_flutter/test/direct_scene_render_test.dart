@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/test/direct_scene_render_test.dart
 import 'dart:ui' as ui;
 
 import 'package:canvas_core/canvas_core_runtime.dart';
