@@ -57,10 +57,25 @@ void main() {
     expect(() => decodeCanvasScene(old), throwsFormatException);
   });
 
-  test('v7 requires explicit artboard dimensions and omits empty assets', () {
+  test('v7 requires explicit artboard dimensions', () {
+    final wire = _wire()..remove('artboardSize');
+    expect(() => decodeCanvasScene(wire), throwsFormatException);
+  });
+
+  test('v7 accepts omitted or empty assets and omits them on write', () {
     final wire = _wire();
     expect(wire.containsKey('assets'), isFalse);
-    wire.remove('artboardSize');
+    final scene = decodeCanvasScene(wire);
+    expect(scene.assets, isEmpty);
+
+    wire['assets'] = <String, Object?>{};
+    final restored = decodeCanvasScene(wire);
+    expect(restored, scene);
+    expect(encodeCanvasScene(restored).containsKey('assets'), isFalse);
+  });
+
+  test('v7 rejects an explicit null asset registry', () {
+    final wire = _wire()..['assets'] = null;
     expect(() => decodeCanvasScene(wire), throwsFormatException);
   });
 

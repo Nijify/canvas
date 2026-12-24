@@ -160,9 +160,16 @@ final json = encodeCanvasScene(document);
 final restored = decodeCanvasScene(json);
 ```
 
-Persistence uses scene format v7. Nodes use a `type` discriminator and carry
-authored fields directly. Paths carry `geometry`, `appearance`, and an optional
-`fillRule`. For example:
+Use these codecs for persisted scenes. The model's generated `toJson()` and
+`fromJson()` methods omit the scene version and bypass the wire format checks.
+
+In scene v7, `assets` is optional. When present it must be an object keyed by
+asset ID. Both omission and `{}` represent an empty registry. The encoder
+omits empty registries. If a custom writer supplies `"assets": null`, remove
+that field before decoding.
+
+Nodes use a `type` discriminator and carry authored fields directly. Paths
+carry `geometry`, `appearance`, and an optional `fillRule`. For example:
 
 ```json
 {

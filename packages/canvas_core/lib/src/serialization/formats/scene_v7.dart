@@ -32,7 +32,7 @@ void validateSceneV7Json(Map<String, Object?> json) {
   _size(json['artboardSize'], '/artboardSize');
   _fill(json['backgroundFill'], '/backgroundFill');
   _number(json['backgroundOpacity'], '/backgroundOpacity');
-  if (json['assets'] != null) {
+  if (json.containsKey('assets')) {
     final assets = _object(json['assets'], '/assets');
     for (final id in assets.keys) {
       final path = '/assets/$id';

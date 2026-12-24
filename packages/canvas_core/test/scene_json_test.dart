@@ -1,6 +1,6 @@
 // Path: packages/canvas_core/test/scene_json_test.dart
 
-import 'package:canvas_core/canvas_core_runtime.dart';
+import 'package:canvas_core/canvas_core.dart';
 import 'package:test/test.dart';
 
 CanvasSceneDocument _scene({double backgroundOpacity = 0.5}) {
@@ -118,6 +118,17 @@ void main() {
       expect(restored.toJson().containsKey('sceneFormatVersion'), isFalse);
     });
 
+    test('copies a scene and its image asset through the public API', () {
+      final scene = _imageScene();
+      final asset = scene.assets['asset-1']!;
+      final updated = asset.copyWith(sourceRef: 'media:image-2');
+      final copy = scene.copyWith(assets: {'asset-1': updated});
+
+      expect(scene.assets['asset-1']!.sourceRef, 'media:image-1');
+      expect(copy.assets['asset-1']!.sourceRef, 'media:image-2');
+      expect(decodeCanvasScene(encodeCanvasScene(copy)), copy);
+    });
+
     test('uses the image asset registry wire shape', () {
       final json = encodeCanvasScene(_imageScene());
       final assets = json['assets'] as Map<String, dynamic>;
@@ -138,7 +149,7 @@ void main() {
       expect(decodeCanvasScene(json), _imageScene());
     });
 
-    test('rejects sourcePath in scene format v4 image data', () {
+    test('rejects sourcePath in image data', () {
       final json = encodeCanvasScene(_imageScene());
       final children = json['children'] as List<dynamic>;
       final image = children.single as Map<String, dynamic>;
@@ -158,7 +169,7 @@ void main() {
       );
     });
 
-    test('rejects legacy or invalid gradient geometry in scene format v4', () {
+    test('rejects legacy or invalid gradient geometry', () {
       final legacyGradient = encodeCanvasScene(_scene());
       final legacyFill =
           legacyGradient['backgroundFill'] as Map<String, dynamic>;
@@ -270,7 +281,7 @@ void main() {
       }
     });
 
-    test('v3 gradient decoding keeps strict shape and numeric types', () {
+    test('gradient decoding keeps strict shape and numeric types', () {
       final mutations = <void Function(Map<String, dynamic>)>[
         (gradient) => gradient['unexpected'] = true,
         (gradient) => gradient.remove('start'),
