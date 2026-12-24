@@ -12,13 +12,19 @@ Use the complete stack or depend only on the packages your application needs.
 
 | Package | Purpose | Runtime |
 |---|---|---|
-| [`canvas_scene_upgrade`](packages/canvas_scene_upgrade) | Optional explicit historical JSON upgrades to the current scene format | Pure Dart |
-| [`canvas_core`](packages/canvas_core) | Scene documents, document/render geometry, layout, serialization, logical resource contracts, and computed scene geometry | Pure Dart |
-| [`canvas_renderer_flutter`](packages/canvas_renderer_flutter) | Flutter drawing, text/font resources, image management, and canonical PNG output | Flutter |
-| [`canvas_editor_flutter`](packages/canvas_editor_flutter) | Turnkey and composable visual editor UI | Flutter |
-| [`canvas_svg_export`](packages/canvas_svg_export) | Strict SVG export for prepared path scenes (experimental) | Pure Dart |
+| [`canvas_core`](packages/canvas_core/README.md) | Scene documents, document/render geometry, layout, serialization, logical resource contracts, and computed scene geometry | Pure Dart |
+| [`canvas_renderer_flutter`](packages/canvas_renderer_flutter/README.md) | Flutter drawing, text/font resources, image management, and canonical PNG output | Flutter |
+| [`canvas_editor_flutter`](packages/canvas_editor_flutter/README.md) | Turnkey and composable visual editor UI | Flutter |
+| [`canvas_scene_upgrade`](packages/canvas_scene_upgrade/README.md) | Upgrade historical scene JSON to the current format | Pure Dart |
+| [`canvas_svg_export`](packages/canvas_svg_export/README.md) | Strict SVG export for prepared path scenes (experimental) | Pure Dart |
 
-The dependency direction is one-way:
+The optional [background-removal package](packages/canvas_background_removal/README.md)
+connects the editor to an [Android ML Kit provider](packages/canvas_background_removal_mlkit/README.md)
+or an [experimental ISNet provider](packages/canvas_background_removal_isnet/README.md).
+See the [ISNet tooling guide](tools/models/isnet/README.md) for model conversion
+and verification.
+
+The published packages have the following dependencies.
 
 ```text
 canvas_editor_flutter
@@ -29,10 +35,10 @@ canvas_editor_flutter
 
 `canvas_core` is independent of Flutter. The renderer implements Flutter-specific drawing/resource behavior, while the editor uses both packages to provide a complete editing experience.
 
-`canvas_scene_upgrade` depends on core public APIs; core never imports or
-re-exports it. Historical documents are upgraded explicitly before normal loading.
+`canvas_scene_upgrade` uses the public core API to upgrade historical documents
+before loading. Core has no dependency on the upgrade package.
 
-`canvas_svg_export` depends on `canvas_core` directly; it does not depend on the Flutter renderer or editor.
+`canvas_svg_export` depends only on core within this workspace.
 
 ## Installation
 
@@ -136,26 +142,16 @@ Interactive editor rendering may use a prepared runtime scene. Final PNG actions
 
 See the [`canvas_editor_flutter` README](packages/canvas_editor_flutter/README.md) for runtime resources, editor lifecycle, extensions, image import, asset libraries, and export configuration.
 
-## Documentation
+## Contributing
 
-| Package | Documentation |
-|---|---|
-| `canvas_core` | [README](packages/canvas_core/README.md) |
-| `canvas_renderer_flutter` | [README](packages/canvas_renderer_flutter/README.md) |
-| `canvas_editor_flutter` | [README](packages/canvas_editor_flutter/README.md) |
-| `canvas_svg_export` | [README](packages/canvas_svg_export/README.md) |
-
-For development-only ISNet model conversion and verification, see the
-[model tooling guide](tools/models/isnet/README.md), including source metadata,
-the locked Python environment, and recorded conversion evidence.
+The [contributor guide](CONTRIBUTING.md) covers workspace setup, tests and pull requests.
+For compatibility and release guidance, see [Versioning](VERSIONING.md).
 
 ## License
 
-Each package is licensed under the Apache License, Version 2.0:
-
-- [`canvas_core`](packages/canvas_core/LICENSE)
-- [`canvas_renderer_flutter`](packages/canvas_renderer_flutter/LICENSE)
-- [`canvas_editor_flutter`](packages/canvas_editor_flutter/LICENSE)
-- [`canvas_svg_export`](packages/canvas_svg_export/LICENSE)
+Canvas is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party assets retain their own licenses, including the
+[font license](packages/canvas_editor_flutter/example/assets/fonts/noto_sans_symbols/OFL.txt)
+for Noto Sans Symbols in the editor example.
 
 Copyright 2026 Nijify.
