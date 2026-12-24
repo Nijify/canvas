@@ -1,69 +1,46 @@
 # canvas_renderer_flutter
 
-`canvas_renderer_flutter` is the Flutter rendering adapter for `canvas_core`. It provides direct scene painting, Flutter text measurement/painting, decoded image ownership, font loading, and the canonical final PNG rendering boundary.
-
-## Features
-
-- `CanvasRenderer` for painting a `SceneEvaluation` or a retained `FlutterSceneFrame` onto a Flutter `Canvas`.
-- `FlutterTextPipeline` for Flutter text measurement, painting, caching, and lifecycle ownership.
-- `FlutterImagePool` for decoded raster ownership, repaint notifications, stale-request protection, and image disposal.
-- `FlutterFontLoader` for host-controlled font availability, with `BundledFlutterFontLoader` for bundled assets.
-- `CanvasPngRenderer` / `FlutterCanvasPngRenderer` for authoritative final PNG output from a canonical runtime scene.
-- Core-to-Flutter value mappers and optional `ImageProvider` helpers.
+Use `CanvasRenderer` to paint a preview on a Flutter `Canvas` and
+`FlutterCanvasPngRenderer` to export a PNG. The
+[runnable preview](example/README.md) shows how a `CustomPainter` shares
+text measurement and painting.
 
 ## Installation
 
-```bash
-flutter pub add canvas_renderer_flutter canvas_core
+```sh
+flutter pub add canvas_core canvas_renderer_flutter
 ```
 
-## Imports
-
 ```dart
-import 'package:canvas_core/canvas_core_runtime.dart';
+import 'package:canvas_core/canvas_core.dart';
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
 ```
 
-Do not import files under `package:canvas_renderer_flutter/src/`.
+## Paint a preview
 
-See the [runnable renderer example](example/README.md) for a complete Flutter
-preview that owns its text pipeline, evaluates a scene, and paints it with
-`CanvasRenderer`.
-
-Optional image-provider helpers live behind:
+Use one `FlutterTextPipeline` for layout and painting. This example creates
+a pipeline for a single paint operation.
 
 ```dart
-import 'package:canvas_renderer_flutter/canvas_renderer_flutter_image_providers.dart';
+final text = FlutterTextPipeline(fallbackFontFamilies: const ['Noto Sans']);
+try {
+  final services = CoreServices(textMeasurer: text);
+  final evaluation = evaluateScene(document, services);
+  CanvasRenderer(text: text).paintScene(canvas, evaluation);
+} finally {
+  text.dispose();
+}
 ```
 
-## Low-level rendering
-
-`CanvasRenderer` paints the prepared scene using computed draw order and geometry. It borrows text and decoded images; it does not own or dispose them. Fit and crop use saved asset dimensions, with crop coordinates mapped into each decoded raster's pixel dimensions.
-
-Use one `FlutterTextPipeline` for both core measurement and Flutter text painting:
-
-```dart
-final textPipeline = FlutterTextPipeline(
-  fallbackFontFamilies: const ['Noto Sans'],
-);
-
-final services = CoreServices(textMeasurer: textPipeline);
-final evaluation = evaluateScene(document, services);
-
-final renderer = CanvasRenderer(
-  text: textPipeline,
-);
-
-renderer.paintScene(canvas, evaluation);
-```
-
-The creator owns `FlutterTextPipeline` and must dispose it. Long-lived editor/preview surfaces may reuse one pipeline and clear its cache when Flutter font availability changes.
+For a long-lived surface, reuse the pipeline, call `clearCache()` when font
+availability changes and dispose it at teardown. `CanvasRenderer` borrows
+the pipeline and decoded images. It paints in computed draw order and maps
+crop coordinates from saved asset dimensions into decoded pixels.
 
 ## Fonts
 
-Final rendering should use an explicit `FlutterFontLoader` so logical canvas font families are available before layout and preparation.
-
-For bundled application assets:
+Register application fonts before layout. For bundled assets, list the
+font files in your app's `pubspec.yaml` and configure the loader.
 
 ```dart
 final fonts = BundledFlutterFontLoader(
@@ -80,41 +57,46 @@ final fonts = BundledFlutterFontLoader(
 );
 ```
 
-`BundledFlutterFontLoader` validates requested families, shares in-flight registrations, caches successful loads, and leaves failed loads retryable. Hosts may implement `FlutterFontLoader` differently for remote fonts, local caches, or other font sources.
+`BundledFlutterFontLoader` validates families, shares pending registrations,
+caches successes and allows retries. Implement `FlutterFontLoader` to load
+fonts from a remote service or local cache.
 
 ## Image resources
 
-`FlutterImagePool` accepts the core-owned `CanvasImageAssetResolver` contract:
+For interactive previews, pass the pool's live image map to the renderer
+and listen to `revision` for repaints.
 
 ```dart
-final imagePool = FlutterImagePool(
-  resolver: appImageResolver,
-);
-
-await imagePool.preloadScene(
+final textPipeline = FlutterTextPipeline();
+final imagePool = FlutterImagePool(resolver: appImageResolver);
+final renderer = CanvasRenderer(text: textPipeline, images: imagePool.images);
+final failures = await imagePool.preloadScene(
   document,
   targetW: 2048,
   targetH: 2048,
 );
 ```
 
-`CanvasImageAssetResolver` receives opaque logical `sourceRef` values from the canvas document. Resolver maps are keyed by the exact input refs.
-
-Logical source references identify stable content until invalidated. `FlutterImagePool` shares decoded images by logical source and decode dimensions, and resolves only missing resources. Temporary or rotating access URLs are used to acquire pixels. Equivalent resource requests share an in-flight acquisition.
-
-When content changes under an existing logical reference, call `imagePool.invalidateSources([sourceRef])` before the next preload. Supply a versioned renderable source when Flutter's image provider caches that content.
-
-Every `CanvasImageAsset` already contains finite positive natural dimensions. The pool uses them to select decode sizes without querying metadata. Hosts use `resolveIntrinsicSizes()` during import or explicit historical upgrades before constructing a scene asset.
-
-`revision` reports paint-only decoded raster changes. Image loading does not invalidate layout.
-
-The asset registry determines which decoded resources remain owned by a surface. If a prepared scene omits hidden content, pass the authored scene as `authoredScene` to retain its decoded resources. Hidden resources are acquired only when required for painting.
-
-Dispose a pool when its rendering surface or render operation ends. The pool owns and disposes decoded `ui.Image` handles retained by it, including unowned, stale, and late-arriving images.
+- **Identity.** Key resolver results by the exact logical `sourceRef`.
+  The pool shares decoded images and pending requests by reference and
+  decode size. It resolves only missing resources. Rotating URLs can change
+  without changing the logical reference.
+- **Invalidation.** If the bytes behind a reference change, call
+  `imagePool.invalidateSources([sourceRef])` before the next preload. Supply
+  a versioned renderable source if the Flutter provider caches the content.
+- **Layout.** Save natural dimensions during import or upgrade using
+  `resolveIntrinsicSizes()`. The pool uses them to choose decode sizes.
+  Loading pixels changes painting without invalidating layout.
+- **Retention.** If preparation hides nodes, pass the original document as
+  `authoredScene` to retain their decoded images. The pool loads hidden
+  resources only when needed for painting.
+- **Disposal.** Dispose the pool and text pipeline at teardown. The pool
+  releases its own handles, including stale and late-arriving images.
 
 ### Replacing a displayed scene
 
-For a preview that keeps painting its current scene while preparing a replacement, use `prepareFrame()`:
+Use `prepareFrame()` to keep painting the previous frame until a replacement
+is ready.
 
 ```dart
 final candidate = imagePool.prepareFrame(
@@ -125,48 +107,36 @@ final candidate = imagePool.prepareFrame(
 );
 ```
 
-The result is a `FutureOr<FlutterSceneFrame?>`. Ready resources produce a frame synchronously. Missing resources are acquired asynchronously, and superseded requests return null. Resource failures accompany the frame, so the caller may retain the previous frame when preparation fails.
-
-Each frame owns image handles that share the pool's decoded pixel data. It pairs those handles with its evaluation. A renderer can paint the frame directly:
+The result is a `FutureOr<FlutterSceneFrame?>`. Cached resources can yield
+a frame synchronously. Missing resources load asynchronously. A superseded
+request returns null. Check the frame's `failures` before replacing the
+displayed frame.
 
 ```dart
 renderer.paintFrame(canvas, displayedFrame);
 ```
 
-Publish the replacement as one frame and dispose the previous frame once no painter can use it again. Dispose abandoned frames and the current frame at surface teardown. A retained frame remains valid even when the pool changes or releases its own handles.
-
-For interactive surfaces that publish document changes immediately and repaint as images arrive, continue using the live `images` map and `revision`.
+A frame pairs its evaluation with independent image handles that share
+decoded pixels. It stays valid after the pool releases its handles.
+Dispose abandoned candidates immediately. After a swap, dispose the old
+frame once all painters have finished with it. Dispose the displayed frame
+at teardown.
 
 ### Image-loading results
 
-`preloadScene()` returns immutable
-`List<FlutterImageLoadFailure>` values. Each result describes only that loading
-operation; the pool retains no diagnostic history. Successful operations return
-an empty list. Superseded or disposed operations also return an empty list, so
-it is not a readiness signal for an obsolete request.
+`preloadScene()` returns an immutable list of `FlutterImageLoadFailure` for
+that operation. Success, supersession and disposal can all yield an empty
+list. Check that the request is still current before using its result.
+Retry by starting another operation.
 
-```dart
-final failures = await imagePool.preloadScene(document);
-for (final failure in failures) {
-  // Safe library-generated summary: phase, reason, and cause type.
-  debugPrint(failure.toString());
-}
-```
+Failures distinguish resolution from decoding errors. `failure.toString()`
+summarizes the phase, reason and cause type. Redact `sourceRef`, `cause` and
+`stackTrace` before logging them. They can contain inline data, local paths
+or signed URLs.
 
-Failures distinguish source resolution and raster decoding,
-including missing/empty results and thrown errors. `sourceRef` identifies the
-logical resource; `cause` and `stackTrace` retain the original exception and
-available stack trace. These structured fields may contain inline data, private
-paths, or signed-URL credentials; redact them before logging or transmitting.
+## PNG export
 
-Interactive callers may await this method and ignore the returned failures.
-Use a new
-operation to retry; no diagnostic reset is needed. Retained earlier results are
-historical operation results, not a view of the current pool state.
-
-## Canonical PNG rendering
-
-Use `FlutterCanvasPngRenderer` for authoritative final output:
+Pass a resolved, **unprepared** scene to `FlutterCanvasPngRenderer`.
 
 ```dart
 final pngRenderer = FlutterCanvasPngRenderer(
@@ -187,24 +157,18 @@ final bytes = await pngRenderer.renderPng(
 );
 ```
 
-The supplied scene should already be the host/adapter-resolved canonical runtime scene, but it must be **unprepared**. `FlutterCanvasPngRenderer` owns final-output preparation.
+The renderer checks scene integrity, resolves icons and loads fonts before
+calling the optional `ScenePreparer` once. Preparation can drop dependencies
+or reuse existing resources under new node and asset IDs. It cannot introduce
+new font families, icon references or active image sources.
 
-Its render operation performs, in order:
+Preview placeholders are unavailable for final output. The renderer verifies
+required images before painting and encoding. Each export disposes its own
+text pipeline and image pool before the future completes. The host can reuse
+the font loader.
 
-1. canonical scene integrity before resource work;
-2. canonical font, icon, and logical image dependency discovery;
-3. canonical font loading and icon validation;
-4. `ScenePreparer` exactly once, when configured;
-5. integrity of preparer output, when configured, and resource-preservation checks;
-6. raster preload and strict required-image verification;
-7. layout, scene painting, PNG encoding, and operation-scoped cleanup.
-
-Preparation may remove dependencies or introduce new element/asset IDs that reuse already-approved logical resources. It may not introduce new font families, icon refs, or active image `sourceRef` dependencies.
-
-`CanvasPngSpec` intentionally does not expose low-level missing-resource renderer options. Final output is strict; tolerant placeholder behavior remains available to interactive/preview surfaces through low-level `CanvasRenderer` configuration.
-
-Required-image failures throw `CanvasImageRenderException`, a `StateError`
-subtype. It exposes the missing `nodeIds` and relevant operation `failures`,
+A missing required image raises `CanvasImageRenderException`, a subtype of
+`StateError`. It exposes the missing `nodeIds` and relevant `failures`,
 including original causes when available. Formatted errors omit raw sources and
 original exception text. Intentionally empty frames are valid.
 Scene-integrity failures throw `ArgumentError`. Font-loader and preparer
@@ -212,40 +176,22 @@ exceptions propagate directly.
 
 ## Optional ImageProvider helpers
 
-### Image-provider behavior
-
-`toUiImage()` propagates provider, image-stream, and clone errors. Direct callers
-should handle exceptions and dispose each successfully returned image.
-`FlutterImagePool` catches these errors and returns operation-local failures,
-preserving best-effort interactive loading.
-
-`sourceToProvider()` accepts the unconverted file reference. On native targets,
-its IO adapter converts file URIs using the executing platform's path rules;
-conversion errors propagate. Raw paths are passed through unchanged, without
-home-directory expansion. Unsupported targets reject file-backed loading.
-Pass `CanvasFileAssetRef.raw` to the helper.
-
-The optional helpers convert common renderable refs to Flutter `ImageProvider` values:
-
-```text
-asset:assets/samples/image.png
-assets/samples/image.png
-data:image/png;base64,...
-https://example.com/image.png
-blob:https://example.com/...
-file:///tmp/image.png
+```dart
+import 'package:canvas_renderer_flutter/canvas_renderer_flutter_image_providers.dart';
 ```
 
-Support for `blob:` and `file:` depends on the Flutter target platform. App-specific logical refs such as `media:abc123` should be resolved by the host through `CanvasImageAssetResolver` before provider conversion.
+`sourceToProvider()` accepts Flutter assets, data URIs, web URLs and
+platform-supported blob or file references. Resolve application-specific
+references such as `media:abc123` through `CanvasImageAssetResolver` first.
 
-## Package boundaries
+For files, pass `CanvasFileAssetRef.raw`. The native adapter converts file
+URIs using platform rules and passes raw paths through without home-directory
+expansion. Conversion errors propagate. Platforms without file access reject
+these sources.
 
-- `canvas_renderer_flutter` depends on `canvas_core` and does not depend on editor UI.
-- `canvas_core` owns logical scene/resource contracts; this package owns Flutter resource implementations and drawing.
-- Hosts own storage, authentication, networking, signed-URL refresh, media IDs, persistence, and product concepts.
-- `CanvasRenderer` is a direct scene renderer.
-- `FlutterCanvasPngRenderer` is the high-level authoritative final PNG boundary.
-- `FlutterTextPipeline` and `FlutterImagePool` own their respective Flutter resources and must be disposed by their creators, except when created internally by `FlutterCanvasPngRenderer`.
+`toUiImage()` propagates provider, stream and clone errors. Direct callers
+must dispose every successfully returned image. `FlutterImagePool` converts
+these errors into operation-specific failures for interactive loading.
 
 ## License
 

@@ -4,143 +4,49 @@
 [![canvas_renderer_flutter](https://img.shields.io/pub/v/canvas_renderer_flutter.svg?label=canvas_renderer_flutter)](https://pub.dev/packages/canvas_renderer_flutter)
 [![canvas_editor_flutter](https://img.shields.io/pub/v/canvas_editor_flutter.svg?label=canvas_editor_flutter)](https://pub.dev/packages/canvas_editor_flutter)
 
-A modular toolkit for building serializable 2D canvas documents, Flutter renderers, and visual editing experiences.
+Create and save 2D scenes in Dart. Use Flutter to draw them, export PNGs or
+embed an editor with layers, snapping, undo and redo.
 
-Use the complete stack or depend only on the packages your application needs.
+**[Try the editor in your browser](https://nijify.github.io/canvas/)**
 
-## Packages
+## Get started
 
-| Package | Purpose | Runtime |
-|---|---|---|
-| [`canvas_core`](packages/canvas_core/README.md) | Scene documents, document/render geometry, layout, serialization, logical resource contracts, and computed scene geometry | Pure Dart |
-| [`canvas_renderer_flutter`](packages/canvas_renderer_flutter/README.md) | Flutter drawing, text/font resources, image management, and canonical PNG output | Flutter |
-| [`canvas_editor_flutter`](packages/canvas_editor_flutter/README.md) | Turnkey and composable visual editor UI | Flutter |
-| [`canvas_scene_upgrade`](packages/canvas_scene_upgrade/README.md) | Upgrade historical scene JSON to the current format | Pure Dart |
-| [`canvas_svg_export`](packages/canvas_svg_export/README.md) | Strict SVG export for prepared path scenes (experimental) | Pure Dart |
+| Guide | Install | Example |
+| --- | --- | --- |
+| [Scene documents](packages/canvas_core/README.md) | `dart pub add canvas_core` | [Create and save a scene](packages/canvas_core/example/canvas_core_example.dart) |
+| [Flutter renderer](packages/canvas_renderer_flutter/README.md) | `flutter pub add canvas_core canvas_renderer_flutter` | [Paint a preview](packages/canvas_renderer_flutter/example/README.md) |
+| [Flutter editor](packages/canvas_editor_flutter/README.md) | `flutter pub add canvas_core canvas_renderer_flutter canvas_editor_flutter material_ui` | [Run the editor](packages/canvas_editor_flutter/example/README.md) |
 
-The optional [background-removal package](packages/canvas_background_removal/README.md)
-connects the editor to an [Android ML Kit provider](packages/canvas_background_removal_mlkit/README.md)
-or an [experimental ISNet provider](packages/canvas_background_removal_isnet/README.md).
-See the [ISNet tooling guide](tools/models/isnet/README.md) for model conversion
-and verification.
-
-The published packages have the following dependencies.
-
-```text
-canvas_editor_flutter
-  -> canvas_renderer_flutter
-      -> canvas_core
-  -> canvas_core
-```
-
-`canvas_core` is independent of Flutter. The renderer implements Flutter-specific drawing/resource behavior, while the editor uses both packages to provide a complete editing experience.
-
-`canvas_scene_upgrade` uses the public core API to upgrade historical documents
-before loading. Core has no dependency on the upgrade package.
-
-`canvas_svg_export` depends only on core within this workspace.
-
-## Installation
-
-For document modeling and renderer-independent canvas logic:
-
-```bash
-dart pub add canvas_core
-```
-
-For Flutter rendering:
-
-```bash
-flutter pub add canvas_core canvas_renderer_flutter
-```
-
-For the complete Flutter editor:
-
-```bash
-flutter pub add canvas_core canvas_renderer_flutter canvas_editor_flutter
-```
-
-## Create a canvas document
+## Save and load a scene
 
 ```dart
-import 'package:canvas_core/canvas_core_runtime.dart';
+import 'package:canvas_core/canvas_core.dart';
 
-final document = CanvasSceneDocument(
-  artboardSize: const Size2D(1080, 1080),
-  backgroundFill: const CanvasFill.none(),
-  backgroundOpacity: 1,
-  children: <Node>[
-    Node.text(
-      id: 'headline',
-      xf: Affine2D.translation(540, 540),
-      text: 'Hello canvas',
-      fontFamily: 'Inter',
-      fontWeight: 700,
-      fontSize: 72,
-    ),
-  ],
-);
-```
+void main() {
+  const scene = CanvasSceneDocument(
+    artboardSize: Size2D(640, 480),
+    backgroundFill: CanvasFill.solid(0xFFFFFFFF),
+    backgroundOpacity: 1,
+  );
 
-Canvas documents support JSON round-tripping:
-
-```dart
-final json = encodeCanvasScene(document);
-final restored = decodeCanvasScene(json);
-```
-
-See the [`canvas_core` README](packages/canvas_core/README.md) for scene computation, serialization, geometry, and resource contracts.
-
-## Render with Flutter
-
-Use the same `FlutterTextPipeline` for core text measurement and low-level Flutter painting:
-
-```dart
-import 'package:canvas_core/canvas_core_runtime.dart';
-import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
-
-final textPipeline = FlutterTextPipeline();
-
-try {
-  final services = CoreServices(textMeasurer: textPipeline);
-  final evaluation = evaluateScene(document, services);
-
-  CanvasRenderer(
-    text: textPipeline,
-  ).paintScene(canvas, evaluation);
-} finally {
-  textPipeline.dispose();
+  final json = encodeCanvasScene(scene);
+  final restored = decodeCanvasScene(json);
+  assert(restored == scene);
 }
 ```
 
-The creator owns and disposes `FlutterTextPipeline` for low-level/interactive rendering surfaces.
+## Optional packages
 
-For authoritative PNG output, use `FlutterCanvasPngRenderer`. It accepts an adapter/host-resolved but unprepared `CanvasSceneDocument`, performs strict resource preflight, invokes an optional `ScenePreparer` exactly once, and owns operation-scoped text/image resources through PNG encoding.
+These packages are available from the Git workspace.
 
-See the [`canvas_renderer_flutter` README](packages/canvas_renderer_flutter/README.md) for image loading, font/resource ownership, low-level painting, and canonical PNG rendering.
-
-## Use the Flutter editor
-
-Provide a scene and application-owned runtime resources:
-
-```dart
-import 'package:canvas_core/canvas_core_runtime.dart';
-import 'package:canvas_editor_flutter/canvas_editor_flutter.dart';
-
-CanvasSceneEditor(
-  initialScene: document,
-  resources: resources,
-  onSceneChanged: (updatedDocument) {
-    persistDocument(updatedDocument);
-  },
-)
-```
-
-The editor includes selection, transforms, viewport controls, layers, inspector UI, history, shortcuts, and extensible asset and export capabilities.
-
-Interactive editor rendering may use a prepared runtime scene. Final PNG actions instead resolve the current source document without preparation and pass that canonical output scene to the host `PngExportPort`, where an authoritative PNG renderer owns final preparation/rendering.
-
-See the [`canvas_editor_flutter` README](packages/canvas_editor_flutter/README.md) for runtime resources, editor lifecycle, extensions, image import, asset libraries, and export configuration.
+- [Scene upgrade](packages/canvas_scene_upgrade/README.md) converts supported
+  historical JSON to the current scene format.
+- [SVG export](packages/canvas_svg_export/README.md) exports a limited set of paths
+  and reports unsupported content.
+- [Background removal](packages/canvas_background_removal/README.md) connects
+  the editor to [Android ML Kit](packages/canvas_background_removal_mlkit/README.md)
+  or [experimental ISNet](packages/canvas_background_removal_isnet/README.md).
+  See the [ISNet tooling guide](tools/models/isnet/README.md) for model conversion.
 
 ## Contributing
 
