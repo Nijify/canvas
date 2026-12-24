@@ -1,3 +1,10 @@
+## 1.0.0
+
+- First stable release of the Flutter renderer, text and image resources,
+  image provider adapters and PNG export APIs.
+- Requires `canvas_core` ^1.0.0. Rendering and resource ownership are unchanged
+  from 0.20.0.
+
 ## 0.20.0
 
 - **Breaking:** decoded images are reused by logical source reference and decode

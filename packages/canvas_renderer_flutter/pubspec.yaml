@@ -1,6 +1,6 @@
 name: canvas_renderer_flutter
 description: Flutter rendering and canonical scene PNG output for canvas_core.
-version: 0.20.0
+version: 1.0.0
 repository: https://github.com/Nijify/canvas
 issue_tracker: https://github.com/Nijify/canvas/issues
 topics:
@@ -18,7 +18,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  canvas_core: ^0.20.0
+  canvas_core: ^1.0.0
 
 dev_dependencies:
   material_ui: ^1.11.1
