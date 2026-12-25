@@ -1,4 +1,4 @@
-// Path: lib/src/editor_host_capabilities.dart
+// Path: packages/canvas_editor_flutter/lib/src/editor_host_capabilities.dart
 //
 // Common host ports for the generic editor surface.
 // Host apps provide concrete implementations for persistence and output.

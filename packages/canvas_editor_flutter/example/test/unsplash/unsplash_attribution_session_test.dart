@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/test/unsplash/unsplash_attribution_session_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_attribution_session.dart';
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_photo.dart';

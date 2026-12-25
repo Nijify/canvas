@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/algorithms/layout/computed_icon.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/src/foundation/style/style_types.dart'

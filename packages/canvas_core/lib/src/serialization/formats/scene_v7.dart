@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/serialization/formats/scene_v7.dart
 import 'package:canvas_core/src/serialization/scene_format.dart';
 
 /// Checks wire structure before generated decoding can discard unknown fields
@@ -32,7 +33,7 @@ void validateSceneV7Json(Map<String, Object?> json) {
   _size(json['artboardSize'], '/artboardSize');
   _fill(json['backgroundFill'], '/backgroundFill');
   _number(json['backgroundOpacity'], '/backgroundOpacity');
-  if (json['assets'] != null) {
+  if (json.containsKey('assets')) {
     final assets = _object(json['assets'], '/assets');
     for (final id in assets.keys) {
       final path = '/assets/$id';

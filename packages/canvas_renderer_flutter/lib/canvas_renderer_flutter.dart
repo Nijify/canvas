@@ -1,4 +1,4 @@
-// Path: lib/canvas_renderer_flutter.dart
+// Path: packages/canvas_renderer_flutter/lib/canvas_renderer_flutter.dart
 //
 // ──────────────────────────────────────────────────────────────────────────────
 // canvas_renderer_flutter – Public API (Flutter adapter)

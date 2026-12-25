@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/foundation/math/affine2d.dart
 import 'dart:math' as math;
 import 'dart:typed_data';
 

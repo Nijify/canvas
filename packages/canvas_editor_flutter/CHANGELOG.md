@@ -1,3 +1,9 @@
+## 1.0.0
+
+- First stable release of the Flutter editor, extension and host APIs.
+  Editing sessions and undo/redo behavior are unchanged from 0.26.1.
+- Requires `canvas_core` ^1.0.0 and `canvas_renderer_flutter` ^1.0.0.
+
 ## 0.26.1
 
 - Resolve the hit leaf and its selectable group in one pass for taps and drags.

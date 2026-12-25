@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/json_vec2.dart
 // Historical object/tuple point parsing used by the v2 -> v3 upgrade.
 
 import 'package:canvas_core/canvas_core_runtime.dart' show Vec2;

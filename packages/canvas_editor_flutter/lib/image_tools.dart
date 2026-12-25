@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/image_tools.dart
 // canvas_editor_flutter – Optional image-tool capabilities.
 //
 // Use this entrypoint for host-owned destructive image transformations such as

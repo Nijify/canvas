@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/test/text_node_letter_spacing_json_test.dart
 import 'package:canvas_core/src/runtime/model/node_model.dart';
 import 'package:test/test.dart';
 

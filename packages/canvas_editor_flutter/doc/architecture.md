@@ -1,210 +1,94 @@
 # canvas_editor_flutter architecture
 
-Icons use their transformed nominal layout square for picking. Holes and
-unused viewBox margins are selectable, while shadows do not enlarge the target.
+`CanvasEditorSurface` connects widgets and extensions to `EditorRuntime`.
+The runtime owns edits and history. It uses an `EditorDocumentAdapter` to
+read and replace the scene inside a source document. The application owns
+persistence and external services. See the [package guide](../README.md) for
+setup and examples.
 
-`canvas_editor_flutter` is a complete Flutter editor for `canvas_core` runtime scenes.
-It provides viewport UI, picking, snapping, selection overlays, layers, inspector content, editing actions, history orchestration, runtime resource integration, and composable capability APIs.
+## Which scene does each operation use?
 
-The package is product-agnostic. Applications connect persistence, permissions, authentication, analytics, network clients, and workflow decisions at host boundaries.
+| State | How it is obtained | Consumers |
+| --- | --- | --- |
+| Base | `adapter.getBase(source)` | Editable layers, object tree and scene JSON |
+| Resolved | `adapter.resolve(source, context)` | Preview preparation and PNG handoff |
+| Prepared | Optional `ScenePreparer` applied to the resolved scene | Evaluation, painting and interaction geometry |
 
-## Public entrypoints
+History tracks the full source document, including host metadata. A preview
+uses the same `CoreServices` instance for preparation and evaluation.
 
-Turnkey scene editor:
-
-```dart
-import 'package:canvas_editor_flutter/canvas_editor_flutter.dart';
-```
-
-Composable surfaces, adapters, extensions, shell configuration, actions, inspector content, and interaction policies:
-
-```dart
-import 'package:canvas_editor_flutter/extensions.dart';
-```
-
-Focused optional capabilities:
-
-```dart
-import 'package:canvas_editor_flutter/asset_library.dart';
-import 'package:canvas_editor_flutter/image_import.dart';
-import 'package:canvas_editor_flutter/image_tools.dart';
-```
-
-Do not import `package:canvas_editor_flutter/src/**` from another package.
-
-## Layering
-
-The editor composes three concerns:
-
-1. **Presentation/UI** — viewport widgets, inspector widgets, selection overlays, layers, shortcuts, and editor actions.
-2. **Editor runtime/control** — `EditorRuntime`, history, picking, snapping, document adapters, scene mutations, and interactive render publication.
-3. **Host integration** — runtime resources, image acquisition/tools, curated assets, output destinations, persistence, networking, and product workflows.
-
-The editor package depends on `canvas_renderer_flutter` for Flutter rendering services and on `canvas_core` for document/runtime contracts. It does not hide renderer ownership by re-exporting renderer APIs from its turnkey barrel.
-
-## Runtime resources
-
-`CanvasRuntimeResources` is a passive capability bundle:
-
-```text
-CanvasRuntimeResources
-  -> FlutterFontLoader fonts
-  -> List<FontPickerItem> pickerFonts
-  -> IconCatalogPort icons
-  -> CanvasImageAssetResolver images
-```
-
-`FlutterFontLoader` is renderer-owned because font registration is a Flutter rendering concern. `FontPickerItem` remains editor-owned presentation metadata. `CanvasImageAssetResolver` is core-owned because logical image source identity is renderer-neutral.
-
-`CanvasEditorSurface` owns its long-lived `FlutterTextPipeline` and `FlutterImagePool`. `EditorRuntime` consumes `CoreServices`; image geometry is available synchronously from the scene's saved asset dimensions.
-
-`EditorAssetCoordinator` discovers required scene font families, asks the shared font loader to ensure them, and preloads raster state. Image imports resolve natural dimensions before an edit and commit them atomically with the source. Raster readiness affects painting without changing image layout.
-
-Initial base-scene adoption, shared base-scene replacements, and resolved output use core's `pruneUnusedImageAssets`. Pruning runs after complete edits and retains every image asset referenced anywhere in the scene tree. It creates a new registry so undo/redo snapshots retain their own asset records. Host-owned source metadata and physical media lifetimes remain outside this normalization.
-
-## Canonical, resolved, and prepared scenes
-
-The editor distinguishes three useful scene states:
-
-- **canonical/base scene** — editable state used for history, persistence, object-tree UI, and scene JSON export;
-- **resolved scene** — output of `EditorDocumentAdapter.resolve()` using the current source document and resolve context;
-- **prepared scene** — optional runtime transformation of the resolved scene used by interactive rendering.
-
-Prepared state is not canonical persistence state.
-
-### Interactive rendering
-
-```text
-current source document
-  -> EditorDocumentAdapter.resolve()
-  -> optional ScenePreparer
-  -> evaluateScene(preparedScene, services)
-  -> SceneEvaluation
-  -> CanvasRenderer
-```
-
-The preparer receives the exact stable `CoreServices` instance used by scene evaluation. Extension composition permits at most one non-null preparer.
-
-### Authoritative PNG output
-
-```text
-current source document
-  -> EditorDocumentAdapter.resolve()
-  -> EditorController.resolveSceneForOutput()
-  -> PngExportPort
-  -> CanvasPngRenderer
-  -> optional ScenePreparer exactly once inside final rendering
-```
-
-`resolveSceneForOutput()` resolves the latest current source state, including the active transaction/history present value, and deliberately stops before preparation.
-
-`PngExportPort` receives one adapter-resolved, unprepared `CanvasSceneDocument`, `CanvasPngSpec`, and output metadata. It does not receive separate editable and prepared scenes.
-
-This boundary prevents three failure modes:
-
-- exporting stale base state when adapter resolution matters;
-- treating interactive prepared state as canonical output input;
-- invoking the same `ScenePreparer` twice.
-
-JSON export remains based on canonical editable/base state.
+For PNG export, `resolveSceneForOutput()` resolves the latest source, including
+any in-progress edit. It stops before preparation. This lets the final renderer
+load resources and prepare exactly once without reusing a stale preview.
 
 ## Mutation model
 
-Registered fields and structural scene edits both mutate the canonical/base
-scene, but they use different editor-owned paths.
+Choose the operation by what changes. Each one works against the latest
+source document in the active session or history.
 
-`getField()` is a presentation read and may return a value from the resolved or
-prepared runtime scene. It must not be used as the starting value for a
-canonical read-modify-write operation.
+| Operation | Behavior |
+| --- | --- |
+| `commitField` | Write a literal value through the registered `FieldCodec`. |
+| `updateField` | Read the current base value, run the updater and write through the codec. |
+| `applyEdit` | Apply a structural or custom `EditorEdit` to the base scene. |
+| `applySourceEdit` | Update host metadata while preserving the base scene. |
 
-`commitField()` and `updateField()` share one runtime-owned canonical field
-mutation path. `updateField()` reads the current value from the latest
-transaction-present canonical base scene before invoking its updater.
-`FieldCodec` owns field applicability, canonical reads, normalization, and the
-commit-free canonical scene writer.
+`getField()` is a presentation read. It can reflect resolved or prepared
+values. Use `updateField()` for changes that depend on the stored value.
+A codec checks applicability, normalizes values and returns a transformed
+scene without starting another commit.
 
-Aggregate fields follow the same rule. Text and icon source underlays are
-registered as whole-list fields rather than per-index or per-property fields.
-Inspector presentation builds authored underlay rows from the canonical
-editable scene, while `getField()` supplies field editability. List mutations
-run through `updateField()` and locate individual underlays by stable ID against
-the latest canonical list, so stale UI callbacks cannot accidentally mutate a
-different list entry.
+For example, text and icon underlays are whole-list fields. The inspector
+reads authored rows from the base scene and uses `getField()` for editability.
+An update locates the underlay by stable ID in the latest list. A delayed
+callback cannot edit the wrong item after reordering.
 
-```text
-Registered literal field
-  -> commitField
-  -> runtime canonical field mutation
-  -> FieldCodec canonical writer
-  -> EditorDocumentAdapter.replaceBase
-  -> history/publication
+`applySourceEdit()` throws `StateError` if the callback changes the base scene.
+A valid metadata change updates source and render listeners so resolution and
+editability can refresh. The `document` listenable stays quiet when the base
+scene remains equal.
 
-Registered functional field update
-  -> updateField
-  -> FieldCodec canonical reader
-  -> updater
-  -> FieldCodec canonical writer
-  -> EditorDocumentAdapter.replaceBase
-  -> history/publication
+## Transactions and history
 
-Structural/custom base-scene operation
-  -> EditorEdit
-  -> EditorController.applyEdit
-  -> history/publication
+The runtime resolves, prepares and evaluates a candidate before adopting it.
+If preparation fails during undo or redo, the current document and both
+history stacks remain intact.
 
-Source-document state outside base scene
-  -> EditorDocumentHost.applySourceEdit
-  -> base-preservation guard
-  -> history/publication
-```
-Canonical `FieldCodec` writers return a transformed base scene and do not start
-another editor commit.
+`beginEditSession()` returns a callback that closes the session. Repeated
+gesture updates can repaint while undo and redo are disabled. Closing records
+one history entry if the document changed. `updateTransform()` requires an
+active session and throws `StateError` outside one.
 
-`EditorDocumentHost.applySourceEdit()` is reserved for host-owned source state
-outside the base scene. Its callback runs inside the runtime commit against the
-latest transaction-present source document. A source edit that meaningfully
-changes the adapter's canonical base scene throws before history or publication
-changes.
+A gesture captures its target, starting transform, parent frame and anchor at
+the start. It applies the total delta from that snapshot, so the result does
+not depend on how often frames are published. Icon picking uses the transformed
+layout square, including holes and view box margins. Shadows do not enlarge it.
 
-Source-only changes still pass through source and render publication so adapter
-resolution, field editability, and other source-derived editor state can
-refresh. The canonical `document` listenable does not publish when the base
-scene remains value-equal.
+## Resources and lifetime
 
-Drag, rotate, and scale interactions use ephemeral edit sessions so repeated
-pointer updates render immediately but commit one history entry when the
-session closes.
+`CanvasEditorSurface` creates and disposes its `FlutterTextPipeline` and
+`FlutterImagePool`. It discovers required font families and asks the host
+loader to register them. A font change clears cached measurements and
+invalidates layout. Decoded images trigger repaint through the pool's
+`revision` while saved image dimensions keep layout stable.
 
-## Extension model
+The runtime prunes unused assets when adopting or replacing the base scene
+and resolving output. It does this after a complete edit so references in
+nested nodes survive. Earlier history entries keep their own registries.
+The host manages the underlying files and any references outside the scene.
 
-`EditorExtension<TSourceDocument>` is the composition seam for custom editor behavior.
+## Extension order
 
-Construction-time contributions include:
+`CompositeEditorExtension` processes the supplied list in order.
 
-- `scenePreparer`
-- `fieldCodecs`
-- `surfaceFeatures`
+- The surface reads field codecs, surface features and at most one scene
+  preparer before attachment. A second preparer throws `StateError`.
+- Later codecs override earlier entries with the same field key. Surface
+  features merge in order.
+- Extensions attach in order. Actions and providers retain that order.
+  The last non-null inspector field row builder wins.
+- Extensions dispose in reverse order when the session ends.
 
-After attachment, extensions may contribute action specs and providers. Inspector/build hooks may depend on state initialized during `attach`.
-
-`EditorRuntime` remains independent of extension composition; `CanvasEditorSurface` resolves extension contributions and passes plain runtime inputs into it.
-
-## Capability model
-
-- `asset_library.dart` provides curated catalog contracts and insertion behavior.
-- `image_import.dart` provides host-owned image acquisition and replacement.
-- `image_tools.dart` provides host-owned destructive transformations such as background removal.
-- `PngExportCapability` and `JsonExportCapability` add host-owned output actions.
-
-Image tools operate on logical source references. Applications own image access, remote processing, encoding, storage, provider lifecycle, and cleanup. Canvas owns target validation, stale-result rejection, registered-field semantics, and undoable adoption of accepted results.
-
-## Session lifecycle
-
-`CanvasSceneEditor` and `CanvasEditorSurface` each create one uncontrolled editor session. Initial document/source configuration, runtime resources, and extension composition are captured when the session is created. Same-key rebuilds preserve the active document and resource graph; use a new key to intentionally replace the session.
-
-## Package boundaries
-
-- `canvas_editor_flutter` owns reusable editor interaction, runtime orchestration, and presentation, including history, picking, snapping, selection, gestures, and derived world interaction geometry.
-- `canvas_core` owns runtime documents, document/render geometry, scene computation, logical resource contracts, and computed scene geometry.
-- `canvas_renderer_flutter` owns Flutter drawing, font/text implementations, decoded raster ownership, and canonical final PNG rendering.
-- Applications own product-specific storage, authentication, networking, permissions, analytics, media/font lifecycle, processing, and workflow decisions.
+The surface passes the selected preparer and codecs to the runtime. Hooks
+that build providers, actions and inspector content can use state initialized
+during `attach`.

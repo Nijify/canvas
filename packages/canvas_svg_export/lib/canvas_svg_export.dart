@@ -1,3 +1,4 @@
+// Path: packages/canvas_svg_export/lib/canvas_svg_export.dart
 /// Strict, one-way SVG export of prepared Canvas graphics.
 library;
 

@@ -1,3 +1,4 @@
+// Path: packages/canvas_svg_export/lib/src/svg_export_result.dart
 /// Stable categories for features that cannot be faithfully exported.
 enum SvgExportIssueCode {
   invalidScene,

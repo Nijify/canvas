@@ -1,4 +1,4 @@
-// Path: lib/src/canvas_png_renderer.dart
+// Path: packages/canvas_renderer_flutter/lib/src/canvas_png_renderer.dart
 
 import 'dart:typed_data';
 

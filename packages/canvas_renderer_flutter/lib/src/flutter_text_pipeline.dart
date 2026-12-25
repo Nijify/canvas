@@ -1,4 +1,4 @@
-// Path: lib/src/flutter_text_pipeline.dart
+// Path: packages/canvas_renderer_flutter/lib/src/flutter_text_pipeline.dart
 
 import 'dart:collection';
 import 'dart:ui' as ui;

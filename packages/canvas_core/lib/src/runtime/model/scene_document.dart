@@ -1,4 +1,4 @@
-// Path: lib/src/runtime/model/scene_document.dart
+// Path: packages/canvas_core/lib/src/runtime/model/scene_document.dart
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 

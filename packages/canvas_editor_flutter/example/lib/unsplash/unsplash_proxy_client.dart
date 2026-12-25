@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/lib/unsplash/unsplash_proxy_client.dart
 import 'dart:convert';
 
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_photo.dart';

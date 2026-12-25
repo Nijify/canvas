@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/interaction/snapping/snap_types.dart
 import 'package:canvas_core/canvas_core_runtime.dart' show Rect2D, Vec2;
 
 enum SnapAxis { x, y }

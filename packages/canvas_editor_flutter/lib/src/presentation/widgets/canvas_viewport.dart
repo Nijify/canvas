@@ -1,5 +1,5 @@
-import 'package:canvas_editor_flutter/src/interaction/transform_gesture.dart';
 // Path: packages/canvas_editor_flutter/lib/src/presentation/widgets/canvas_viewport.dart
+import 'package:canvas_editor_flutter/src/interaction/transform_gesture.dart';
 
 import 'package:flutter/foundation.dart' show listEquals, Listenable;
 import 'package:material_ui/material_ui.dart';

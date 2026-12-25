@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v6_to_v7.dart
 import 'package:canvas_core/canvas_core_runtime.dart' show Size2D;
 
 import '../formats/scene_v6.dart';

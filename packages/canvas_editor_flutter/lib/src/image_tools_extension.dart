@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/image_tools_extension.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_editor_flutter/src/editor_api.dart'
     show EditorController;

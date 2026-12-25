@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/test/historical_gradient_test.dart
 import 'package:canvas_scene_upgrade/src/formats/scene_v2.dart';
 import 'package:test/test.dart';
 

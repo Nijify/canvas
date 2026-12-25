@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/test/example_icon_catalog_test.dart
 import 'dart:convert';
 import 'dart:ui' as ui;
 

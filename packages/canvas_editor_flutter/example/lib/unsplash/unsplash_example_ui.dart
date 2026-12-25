@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/lib/unsplash/unsplash_example_ui.dart
 import 'package:canvas_editor_flutter/asset_library.dart';
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_photo.dart';
 import 'package:canvas_editor_flutter_example/unsplash/unsplash_proxy_client.dart';

@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v3_to_v4.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/canvas_core_runtime.dart'

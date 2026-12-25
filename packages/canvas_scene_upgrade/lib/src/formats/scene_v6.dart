@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/formats/scene_v6.dart
 /// Checks wire structure before generated decoding can discard unknown fields
 /// or coerce integers. Geometry and gradients have their own strict decoders.
 void validateSceneV6Json(Map<String, Object?> json) {

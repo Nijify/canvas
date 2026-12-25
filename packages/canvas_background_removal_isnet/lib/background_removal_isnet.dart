@@ -1,4 +1,4 @@
-// Path: packages/canvas_background_removal_isnet/lib/bg_remover_isnet.dart
+// Path: packages/canvas_background_removal_isnet/lib/background_removal_isnet.dart
 
 library;
 

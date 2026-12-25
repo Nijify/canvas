@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/path/path_compile.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/src/foundation/core_types.dart' show Vec2;

@@ -1,4 +1,4 @@
-// Path: lib/src/services/services.dart
+// Path: packages/canvas_core/lib/src/services/services.dart
 
 import 'package:canvas_core/src/foundation/core_types.dart';
 

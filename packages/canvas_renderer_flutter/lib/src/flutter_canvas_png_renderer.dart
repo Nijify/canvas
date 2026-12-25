@@ -1,4 +1,4 @@
-// Path: lib/src/flutter_canvas_png_renderer.dart
+// Path: packages/canvas_renderer_flutter/lib/src/flutter_canvas_png_renderer.dart
 
 import 'dart:math' as math;
 import 'dart:typed_data';

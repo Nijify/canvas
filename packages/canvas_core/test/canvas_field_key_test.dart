@@ -1,4 +1,4 @@
-// Path: test/canvas_field_key_test.dart
+// Path: packages/canvas_core/test/canvas_field_key_test.dart
 
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:test/test.dart';

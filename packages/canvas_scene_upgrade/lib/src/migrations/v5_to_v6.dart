@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/migrations/v5_to_v6.dart
 /// Flatten the validated v5 node envelopes while preserving extension payloads.
 Map<String, Object?> convertCanvasSceneV5ToV6(Map<String, Object?> input) => {
   ...input,

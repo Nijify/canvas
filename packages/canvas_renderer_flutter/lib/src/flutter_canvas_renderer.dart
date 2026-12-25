@@ -1,4 +1,4 @@
-// Path: lib/src/flutter_canvas_renderer.dart
+// Path: packages/canvas_renderer_flutter/lib/src/flutter_canvas_renderer.dart
 
 import 'dart:ui' as ui;
 

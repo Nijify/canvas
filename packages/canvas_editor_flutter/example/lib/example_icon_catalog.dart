@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/example/lib/example_icon_catalog.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core_runtime.dart';

@@ -1,3 +1,4 @@
+// Path: packages/canvas_background_removal/lib/background_removal.dart
 library;
 
 export 'src/background_removal_provider.dart';

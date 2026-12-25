@@ -1,6 +1,6 @@
+// Path: packages/canvas_core/lib/src/runtime/traversal/scene_tree_ops.dart
 import 'package:canvas_core/src/foundation/math/affine2d.dart';
 import 'package:canvas_core/src/runtime/geometry/transform_operations.dart';
-// Path: packages/canvas_core/lib/src/runtime/traversal/scene_tree_ops.dart
 
 import 'package:canvas_core/src/foundation/core_types.dart' show Vec2;
 import 'package:canvas_core/src/foundation/ids.dart' show ElementId;

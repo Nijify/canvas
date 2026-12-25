@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/interaction/transform_gesture.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_editor_flutter/src/editor_api.dart';
 

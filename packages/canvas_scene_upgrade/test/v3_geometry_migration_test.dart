@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/test/v3_geometry_migration_test.dart
 import 'dart:convert';
 
 import 'package:canvas_core/canvas_core_runtime.dart';

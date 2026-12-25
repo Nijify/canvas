@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/algorithms/layout/appearance_bounds.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/src/foundation/geometry/geometry.dart';

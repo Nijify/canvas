@@ -37,7 +37,8 @@ library;
 // ============================================================================
 // 2) Runtime models (scene graph)
 // ============================================================================
-export 'src/runtime/model/scene_document.dart';
+export 'src/runtime/model/scene_document.dart'
+    show CanvasImageAsset, CanvasSceneDocument;
 
 export 'src/runtime/model/canvas_appearance.dart'
     show CanvasAppearance, CanvasSourceUnderlay, ShadowEffect;

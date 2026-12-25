@@ -1,4 +1,4 @@
-// Path: lib/src/algorithms/viewport/viewport_math.dart
+// Path: packages/canvas_core/lib/src/algorithms/viewport/viewport_math.dart
 
 import 'package:canvas_core/src/foundation/geometry/geometry.dart' show Rect2D;
 

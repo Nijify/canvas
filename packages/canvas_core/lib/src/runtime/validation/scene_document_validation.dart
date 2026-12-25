@@ -1,4 +1,4 @@
-// Path: lib/src/runtime/validation/scene_document_validation.dart
+// Path: packages/canvas_core/lib/src/runtime/validation/scene_document_validation.dart
 
 import 'dart:collection';
 

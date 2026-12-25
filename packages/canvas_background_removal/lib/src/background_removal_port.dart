@@ -1,3 +1,4 @@
+// Path: packages/canvas_background_removal/lib/src/background_removal_port.dart
 import 'dart:typed_data';
 
 import 'package:canvas_editor_flutter/image_tools.dart'

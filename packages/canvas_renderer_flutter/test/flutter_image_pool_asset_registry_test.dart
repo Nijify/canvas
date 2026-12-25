@@ -1,3 +1,4 @@
+// Path: packages/canvas_renderer_flutter/test/flutter_image_pool_asset_registry_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';

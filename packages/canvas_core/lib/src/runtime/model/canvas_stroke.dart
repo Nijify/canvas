@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/runtime/model/canvas_stroke.dart
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:canvas_core/src/foundation/core_types.dart' show Color32;

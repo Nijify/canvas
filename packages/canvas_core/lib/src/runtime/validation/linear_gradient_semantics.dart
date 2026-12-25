@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/runtime/validation/linear_gradient_semantics.dart
 import 'package:canvas_core/src/foundation/core_types.dart'
     show LinearGradientSpec;
 

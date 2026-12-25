@@ -1,3 +1,4 @@
+// Path: packages/canvas_core/lib/src/services/icon_resolver.dart
 import 'package:canvas_core/src/foundation/geometry/geometry.dart' show Rect2D;
 import 'package:canvas_core/src/foundation/style/style_types.dart'
     show FillRule;

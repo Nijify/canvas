@@ -1,4 +1,4 @@
-// Path: lib/src/images/flutter_file_image_provider_unsupported.dart
+// Path: packages/canvas_renderer_flutter/lib/src/images/flutter_file_image_provider_unsupported.dart
 // Web/default file-backed ImageProvider implementation.
 
 import 'package:flutter/widgets.dart';

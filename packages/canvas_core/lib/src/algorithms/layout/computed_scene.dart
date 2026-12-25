@@ -1,5 +1,5 @@
-import 'package:canvas_core/src/runtime/validation/scene_document_validation.dart';
 // Path: packages/canvas_core/lib/src/algorithms/layout/computed_scene.dart
+import 'package:canvas_core/src/runtime/validation/scene_document_validation.dart';
 
 import 'package:canvas_core/src/algorithms/layout/image_fit.dart'
     show ImagePlacement;

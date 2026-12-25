@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/formats/scene_v5.dart
 import 'legacy_scene_wire.dart';
 
 void validateSceneV5Json(Map<String, Object?> json) => validateLegacySceneWire(

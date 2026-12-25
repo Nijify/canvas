@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/interaction/snapping/snap_scene.dart
 import 'dart:math' as math;
 
 import 'package:canvas_core/canvas_core_runtime.dart'

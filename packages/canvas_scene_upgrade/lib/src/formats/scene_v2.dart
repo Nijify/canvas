@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/lib/src/formats/scene_v2.dart
 /// Persisted Canvas scene format with explicit linear-gradient semantics.
 ///
 /// Gradients carry local endpoints and ordered stops. Earlier angle/width

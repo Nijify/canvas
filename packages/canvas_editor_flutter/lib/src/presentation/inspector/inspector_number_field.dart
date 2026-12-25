@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/lib/src/presentation/inspector/inspector_number_field.dart
 import 'package:material_ui/material_ui.dart';
 
 import 'package:canvas_editor_flutter/src/presentation/inspector/inspector_ui.dart';

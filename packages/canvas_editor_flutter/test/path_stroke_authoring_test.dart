@@ -1,3 +1,4 @@
+// Path: packages/canvas_editor_flutter/test/path_stroke_authoring_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
 import 'package:canvas_editor_flutter/extensions.dart';
 import 'package:canvas_editor_flutter/src/editor_api.dart'

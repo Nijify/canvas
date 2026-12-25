@@ -1,4 +1,4 @@
-// Path: lib/src/canvas_runtime_resources.dart
+// Path: packages/canvas_editor_flutter/lib/src/canvas_runtime_resources.dart
 
 import 'package:canvas_core/canvas_core_runtime.dart';
 import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'

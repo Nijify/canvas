@@ -1,3 +1,17 @@
+## 1.0.0
+
+- First stable release of the scene model, geometry, evaluation and JSON APIs.
+  Both `canvas_core.dart` and `canvas_core_runtime.dart` remain supported.
+- Scene JSON stays at v7. Existing output from `encodeCanvasScene` needs no
+  migration.
+- **Breaking:** `decodeCanvasScene` rejects `"assets": null`. Omit the field
+  or use an empty object when a scene has no image assets.
+- **Breaking:** the public libraries no longer export the generated
+  `CanvasSceneDocumentPatterns`, `CanvasImageAssetPatterns`,
+  `$CanvasSceneDocumentCopyWith` and `$CanvasImageAssetCopyWith` names.
+  Use model fields or Dart patterns in place of generated `when` and `map`
+  helpers. Call `copyWith` directly on the model.
+
 ## 0.20.0
 
 - Add a runnable pure-Dart scene example and enforce the Dart core lint set in

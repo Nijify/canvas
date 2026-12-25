@@ -1,4 +1,4 @@
-// Path: lib/src/fonts/flutter_font_loader.dart
+// Path: packages/canvas_renderer_flutter/lib/src/fonts/flutter_font_loader.dart
 
 import 'package:flutter/services.dart' show AssetBundle, FontLoader, rootBundle;
 

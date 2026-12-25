@@ -1,3 +1,4 @@
+// Path: packages/canvas_scene_upgrade/test/dependency_boundary_test.dart
 import 'dart:io';
 import 'dart:isolate';
 
