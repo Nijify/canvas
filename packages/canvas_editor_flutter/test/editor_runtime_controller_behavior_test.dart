@@ -170,8 +170,8 @@ final class _MetadataDocumentAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(_MetadataDocument document, Object? context) {
-    return document.base;
+  rt.ResolvedScene resolve(_MetadataDocument document, Object? context) {
+    return rt.ResolvedScene(document.base);
   }
 }
 
@@ -203,18 +203,16 @@ final class _ResolvedTextAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     final node = rt.findById(document, 't1');
-    if (node is! rt.TextNode) return document;
+    if (node is! rt.TextNode) return rt.ResolvedScene(document);
 
-    return rt.replaceById(
+    final resolved = rt.replaceById(
       document,
       't1',
       node.copyWith(text: 'Resolved title'),
     );
+    return rt.ResolvedScene(resolved);
   }
 }
 
@@ -236,11 +234,8 @@ final class _OmitNodesFromRenderAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
-    return document.copyWith(children: const <rt.Node>[]);
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
+    return rt.ResolvedScene(document.copyWith(children: const <rt.Node>[]));
   }
 }
 
@@ -262,15 +257,13 @@ final class _DerivedNodeAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
-    return document.copyWith(
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
+    final resolved = document.copyWith(
       children: <rt.Node>[
         _baseTextNode.copyWith(id: 'derived', text: 'Derived title'),
       ],
     );
+    return rt.ResolvedScene(resolved);
   }
 }
 
@@ -550,13 +543,14 @@ void main() {
       var preparations = 0;
       final runtime = EditorRuntime<rt.CanvasSceneDocument>(
         initial: _sceneWithText('Before'),
-        adapter: const CanvasSceneDocumentAdapter(),
+        adapter: CanvasSceneDocumentAdapter(
+          preparer: (scene, _) {
+            preparations++;
+            if (reject) throw StateError('Preparation failed');
+            return scene;
+          },
+        ),
         services: rt.CoreServices(textMeasurer: _FakeTextMeasurer()),
-        scenePreparer: (scene, _) {
-          preparations++;
-          if (reject) throw StateError('Preparation failed');
-          return scene;
-        },
       );
       addTearDown(runtime.dispose);
       runtime.commitField<String>('t1', rt.CanvasFields.textContent, 'After');
@@ -570,7 +564,7 @@ void main() {
       expect(runtime.sourceDocument, same(source));
       expect(runtime.document.value, same(source));
       expect(runtime.render.value, same(render));
-      expect(runtime.resolveSceneForOutput(), source);
+      expect(runtime.resolveSceneForOutput().scene, source);
       expect(runtime.canUndo.value, undo);
       expect(runtime.canRedo.value, !undo);
 
@@ -625,7 +619,7 @@ void main() {
       () => runtime.updateTransform('t1', rt.Affine2D.translation(5, 5)),
       throwsStateError,
     );
-    expect(runtime.resolveSceneForOutput(), initial);
+    expect(runtime.resolveSceneForOutput().scene, initial);
     expect(runtime.canUndo.value, isFalse);
   });
 
@@ -1356,7 +1350,7 @@ void main() {
         adapter: const _OmitNodesFromRenderAdapter(),
       );
       addTearDown(runtime.dispose);
-      expect(runtime.resolveSceneForOutput().assets, isEmpty);
+      expect(runtime.resolveSceneForOutput().scene.assets, isEmpty);
       expect(runtime.sourceDocument.assets, hasLength(1));
       expect(runtime.canUndo.value, isFalse);
     },

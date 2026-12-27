@@ -2,8 +2,6 @@
 
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
 import 'package:canvas_editor_flutter/extensions.dart';
-import 'package:canvas_editor_flutter/src/editor_api.dart'
-    show CanvasSceneDocumentAdapter;
 import 'package:canvas_editor_flutter/src/runtime/editor_runtime.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,8 +91,8 @@ final class _PolicyAdapter extends EditorDocumentAdapter<_PolicyDocument> {
   }
 
   @override
-  rt.CanvasSceneDocument resolve(_PolicyDocument document, Object? context) {
-    return document.base;
+  rt.ResolvedScene resolve(_PolicyDocument document, Object? context) {
+    return rt.ResolvedScene(document.base);
   }
 
   @override

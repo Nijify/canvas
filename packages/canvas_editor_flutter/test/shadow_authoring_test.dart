@@ -114,17 +114,14 @@ final class _ResolvedShadowAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     final node = rt.findById(document, 'text');
 
     if (node is! rt.TextNode) {
-      return document;
+      return rt.ResolvedScene(document);
     }
 
-    return rt.replaceById(
+    final resolved = rt.replaceById(
       document,
       'text',
       node.copyWith(
@@ -140,6 +137,7 @@ final class _ResolvedShadowAdapter
         ),
       ),
     );
+    return rt.ResolvedScene(resolved);
   }
 }
 
@@ -159,11 +157,8 @@ final class _DeniedShadowAdapter
   }
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
-    return document;
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
+    return rt.ResolvedScene(document);
   }
 
   @override

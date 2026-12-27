@@ -12,7 +12,8 @@ bounds. Keeping them together prevents a renderer from drawing one document
 with another document's geometry.
 
 1. The host resolves application data into a `CanvasSceneDocument`.
-2. An optional `ScenePreparer` transforms the resolved scene synchronously.
+2. The host can pair the document with a `ScenePreparer` in a `ResolvedScene`.
+   After resource loading, `prepare` runs the transformation synchronously.
 3. `evaluateScene` calls `computeScene` to derive draw order, world transforms,
    layout bounds and paint bounds. It uses the same `CoreServices` instance
    as the preparer.
@@ -20,8 +21,8 @@ with another document's geometry.
    separately so selection rules do not affect document layout.
 
 The caller decides where preparation happens. For example, the
-[Flutter PNG renderer](../../canvas_renderer_flutter/README.md) takes a resolved
-scene and runs its own preparer once.
+[Flutter PNG renderer](../../canvas_renderer_flutter/README.md) takes a `ResolvedScene`
+and calls its `prepare` method once per export.
 
 ## Resource identity and layout
 

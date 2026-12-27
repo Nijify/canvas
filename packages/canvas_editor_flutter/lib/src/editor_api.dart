@@ -36,8 +36,9 @@ abstract class EditorDocumentAdapter<TSourceDocument> {
   /// needed only by host-owned project data belong outside this registry.
   TSourceDocument replaceBase(TSourceDocument doc, rt.CanvasSceneDocument base);
 
-  /// Resolves the canonical document into the runtime scene used for rendering.
-  rt.CanvasSceneDocument resolve(TSourceDocument doc, Object? ctx);
+  /// Bind any preparation to this document and context at resolution time.
+  /// An export can finish after the editor has moved to another document.
+  rt.ResolvedScene resolve(TSourceDocument doc, Object? ctx);
 
   /// Returns why a registered field cannot currently be edited.
   ///
@@ -73,12 +74,12 @@ abstract class EditorDocumentAdapter<TSourceDocument> {
   ) => doc;
 }
 
-/// Identity adapter for a plain [rt.CanvasSceneDocument].
-///
-/// Shared mutations edit the scene directly and rendering needs no resolution.
+/// Edits a plain scene and optionally prepares it for preview and export.
 class CanvasSceneDocumentAdapter
     extends EditorDocumentAdapter<rt.CanvasSceneDocument> {
-  const CanvasSceneDocumentAdapter();
+  const CanvasSceneDocumentAdapter({this.preparer});
+
+  final rt.ScenePreparer? preparer;
 
   @override
   rt.CanvasSceneDocument getBase(rt.CanvasSceneDocument doc) => doc;
@@ -90,8 +91,8 @@ class CanvasSceneDocumentAdapter
   ) => base;
 
   @override
-  rt.CanvasSceneDocument resolve(rt.CanvasSceneDocument doc, Object? ctx) =>
-      doc;
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument doc, Object? ctx) =>
+      rt.ResolvedScene(doc, preparer: preparer);
 }
 
 /// Typed state for a single inspector field.
@@ -153,12 +154,8 @@ abstract class EditorController {
 
   /// Resolves the current source document for authoritative output.
   ///
-  /// This applies the current [EditorDocumentAdapter.resolve] semantics using the
-  /// editor's current resolve context.
-  ///
-  /// The returned scene is resolved but deliberately unprepared. Final-output
-  /// renderers own any [rt.ScenePreparer] invocation.
-  rt.CanvasSceneDocument resolveSceneForOutput();
+  /// Pass the result to the renderer so it can load resources before preparing.
+  rt.ResolvedScene resolveSceneForOutput();
 
   // ---- Undo-redo ----
   ValueListenable<bool> get canUndo;

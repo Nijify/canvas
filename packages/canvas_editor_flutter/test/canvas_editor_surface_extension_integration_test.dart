@@ -52,24 +52,12 @@ final class _FakeTextMeasurer implements rt.TextMeasurer {
   }
 }
 
-final class _ResolvingAdapter
-    extends EditorDocumentAdapter<rt.CanvasSceneDocument> {
-  const _ResolvingAdapter();
+final class _ResolvingAdapter extends CanvasSceneDocumentAdapter {
+  const _ResolvingAdapter({required super.preparer});
 
   @override
-  rt.CanvasSceneDocument getBase(rt.CanvasSceneDocument doc) => doc;
-
-  @override
-  rt.CanvasSceneDocument replaceBase(
-    rt.CanvasSceneDocument doc,
-    rt.CanvasSceneDocument base,
-  ) {
-    return base;
-  }
-
-  @override
-  rt.CanvasSceneDocument resolve(rt.CanvasSceneDocument doc, Object? context) {
-    return doc.copyWith(backgroundOpacity: 0.4);
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument doc, Object? context) {
+    return super.resolve(doc.copyWith(backgroundOpacity: 0.4), context);
   }
 }
 
@@ -81,10 +69,7 @@ final class _SurfaceSeamExtension
   int codecReadCalls = 0;
   rt.CoreServices? lastServices;
 
-  @override
-  rt.ScenePreparer get scenePreparer => _prepareScene;
-
-  rt.CanvasSceneDocument _prepareScene(
+  rt.CanvasSceneDocument prepare(
     rt.CanvasSceneDocument scene,
     rt.CoreServices services,
   ) {
@@ -184,15 +169,15 @@ void main() {
 
       final runtime = EditorRuntime<rt.CanvasSceneDocument>(
         initial: canonicalScene,
-        adapter: const _ResolvingAdapter(),
+        adapter: _ResolvingAdapter(
+          preparer: (scene, services) {
+            preparerCalls += 1;
+            receivedScene = scene;
+            receivedServices = services;
+            return scene.copyWith(backgroundOpacity: 0.8);
+          },
+        ),
         services: pipeline,
-        scenePreparer: (scene, services) {
-          preparerCalls += 1;
-          receivedScene = scene;
-          receivedServices = services;
-
-          return scene.copyWith(backgroundOpacity: 0.8);
-        },
       );
 
       addTearDown(runtime.dispose);
@@ -207,7 +192,7 @@ void main() {
 
       final outputScene = runtime.resolveSceneForOutput();
 
-      expect(outputScene.backgroundOpacity, 0.4);
+      expect(outputScene.scene.backgroundOpacity, 0.4);
       expect(
         preparerCalls,
         1,
@@ -218,15 +203,16 @@ void main() {
   );
 
   testWidgets(
-    'forwards direct extension seams into mounted editor runtime construction',
+    'uses adapter preparation and extension codecs in the mounted editor',
     (tester) async {
       final extension = _SurfaceSeamExtension();
 
       await tester.pumpWidget(
         MaterialApp(
           home: SizedBox.expand(
-            child: CanvasSceneEditor(
-              initialScene: _fixtureScene(),
+            child: CanvasEditorSurface<rt.CanvasSceneDocument>(
+              initialDocument: _fixtureScene(),
+              adapter: CanvasSceneDocumentAdapter(preparer: extension.prepare),
               resources: canvasRuntimeResourcesForTest(),
               extensions: <EditorExtension<rt.CanvasSceneDocument>>[extension],
             ),
@@ -281,8 +267,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SizedBox.expand(
-          child: CanvasSceneEditor(
-            initialScene: scene,
+          child: CanvasEditorSurface<rt.CanvasSceneDocument>(
+            initialDocument: scene,
+            adapter: CanvasSceneDocumentAdapter(preparer: extension.prepare),
             resources: canvasRuntimeResourcesForTest(
               fonts: fonts,
               images: images,
@@ -324,8 +311,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SizedBox.expand(
-          child: CanvasSceneEditor(
-            initialScene: _fixtureScene(),
+          child: CanvasEditorSurface<rt.CanvasSceneDocument>(
+            initialDocument: _fixtureScene(),
+            adapter: CanvasSceneDocumentAdapter(preparer: extension.prepare),
             resources: canvasRuntimeResourcesForTest(),
             extensions: <EditorExtension<rt.CanvasSceneDocument>>[extension],
           ),
@@ -362,8 +350,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SizedBox.expand(
-          child: CanvasSceneEditor(
-            initialScene: _fixtureScene(),
+          child: CanvasEditorSurface<rt.CanvasSceneDocument>(
+            initialDocument: _fixtureScene(),
+            adapter: CanvasSceneDocumentAdapter(preparer: extension.prepare),
             resources: canvasRuntimeResourcesForTest(),
             extensions: <EditorExtension<rt.CanvasSceneDocument>>[extension],
           ),

@@ -95,8 +95,27 @@ final computed = evaluation.computed;
 ```
 
 Use `computed` for draw order, transforms, layout and paint bounds.
-If your host uses a `ScenePreparer`, call it before `evaluateScene` with the
-same `CoreServices` instance. Evaluation never calls the preparer itself.
+
+If preparation depends on settings that can change while resources load,
+capture those settings when you resolve the scene. For example, two exports
+of the same document can each keep their own background opacity.
+
+```dart
+ResolvedScene resolve(CanvasSceneDocument document, double opacity) {
+  return ResolvedScene(
+    document,
+    preparer: (scene, _) => scene.copyWith(backgroundOpacity: opacity),
+  );
+}
+
+final input = resolve(document, 0.5);
+// Load resources for input.scene before preparing it.
+final prepared = input.prepare(services);
+final evaluation = evaluateScene(prepared, services);
+```
+
+Use the same `CoreServices` for preparation and evaluation. Only the scene
+document is serialized. The callback stays in memory.
 
 ## Resources
 

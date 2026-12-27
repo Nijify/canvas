@@ -25,10 +25,6 @@ final class EditorRuntime<TSourceDocument>
     Object? initialContext,
     rt.ContentBoundsSpec? contentBounds,
 
-    /// Optional scene transformation applied after adapter resolution and
-    /// before scene evaluation.
-    this.scenePreparer,
-
     Map<rt.CanvasFieldKey, FieldCodec> extraFieldCodecs =
         const <rt.CanvasFieldKey, FieldCodec>{},
 
@@ -49,13 +45,9 @@ final class EditorRuntime<TSourceDocument>
     _pipeline = RenderPipelineDriver<TSourceDocument>(
       initialSourceDocument: normalizedInitial,
       build: (canonical) {
-        final resolvedScene = _adapter.resolve(canonical, _ctx);
-
-        final preparedScene =
-            scenePreparer?.call(resolvedScene, services) ?? resolvedScene;
-
+        final input = _adapter.resolve(canonical, _ctx);
         return rt.evaluateScene(
-          preparedScene,
+          input.prepare(services),
           services,
           contentBounds: contentBounds,
         );
@@ -77,8 +69,6 @@ final class EditorRuntime<TSourceDocument>
 
   final rt.CoreServices services;
   final EditorDocumentAdapter<TSourceDocument> _adapter;
-
-  final rt.ScenePreparer? scenePreparer;
 
   Object? _ctx;
 
@@ -122,11 +112,8 @@ final class EditorRuntime<TSourceDocument>
   }
 
   @override
-  rt.CanvasSceneDocument resolveSceneForOutput() {
-    return rt.pruneUnusedImageAssets(
-      _adapter.resolve(_presentSourceDocument, _ctx),
-    );
-  }
+  rt.ResolvedScene resolveSceneForOutput() =>
+      _adapter.resolve(_presentSourceDocument, _ctx).withoutUnusedImageAssets();
 
   // --------------------------------------------------------------------------
   // Undo/redo surface

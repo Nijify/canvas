@@ -143,7 +143,7 @@ void main() {
         images: _MapImageResolver(sources: {'media:photo': uri}),
       );
       final png = await renderer.renderPng(
-        scene: scene,
+        input: ResolvedScene(scene),
         spec: const CanvasPngSpec(widthPx: 4, heightPx: 2, pixelRatio: 1),
       );
       final image = await _decodePng(png);
@@ -196,7 +196,7 @@ void main() {
     );
 
     final bytes = await renderer.renderPng(
-      scene: scene,
+      input: ResolvedScene(scene),
       spec: const CanvasPngSpec(
         widthPx: 4,
         heightPx: 1,

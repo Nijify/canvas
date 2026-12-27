@@ -86,11 +86,8 @@ final class _MetadataSceneDocumentAdapter
   }
 
   @override
-  CanvasSceneDocument resolve(
-    _MetadataSceneDocument document,
-    Object? context,
-  ) {
-    return document.base;
+  ResolvedScene resolve(_MetadataSceneDocument document, Object? context) {
+    return ResolvedScene(document.base);
   }
 
   @override

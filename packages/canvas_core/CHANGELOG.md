@@ -1,3 +1,8 @@
+## 1.1.0
+
+- Add `ResolvedScene` to keep a document and its preparation callback together
+  while rendering resources load. Scene JSON stays at v7.
+
 ## 1.0.0
 
 - First stable release of the scene model, geometry, evaluation and JSON APIs.

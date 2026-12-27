@@ -8,6 +8,8 @@ import 'package:canvas_core/src/algorithms/layout/computed_scene.dart'
 import 'package:canvas_core/src/foundation/geometry/geometry.dart' show Rect2D;
 import 'package:canvas_core/src/runtime/model/scene_document.dart'
     show CanvasSceneDocument;
+import 'package:canvas_core/src/runtime/resources/scene_image_assets.dart'
+    show pruneUnusedImageAssets;
 import 'package:canvas_core/src/services/services_context.dart'
     show CoreServices;
 
@@ -30,6 +32,33 @@ typedef ScenePreparer =
       CanvasSceneDocument scene,
       CoreServices services,
     );
+
+/// A resolved scene and the preparation to run once resources are ready.
+///
+/// Capture the inputs for this snapshot in the callback when resolving the
+/// document. Reading live editor state later could apply a subsequent edit
+/// to an export that is still waiting for fonts.
+final class ResolvedScene {
+  const ResolvedScene(this.scene, {ScenePreparer? preparer})
+    : _preparer = preparer;
+
+  /// The scene to inspect for resource dependencies before preparation.
+  final CanvasSceneDocument scene;
+  final ScenePreparer? _preparer;
+
+  /// Retain the preparation callback when trimming the output asset registry.
+  ResolvedScene withoutUnusedImageAssets() {
+    final trimmed = pruneUnusedImageAssets(scene);
+    return identical(trimmed, scene)
+        ? this
+        : ResolvedScene(trimmed, preparer: _preparer);
+  }
+
+  /// Each call starts from [scene] and uses the caller's rendering services.
+  /// Without a preparer this returns [scene] unchanged.
+  CanvasSceneDocument prepare(CoreServices services) =>
+      _preparer?.call(scene, services) ?? scene;
+}
 
 /// Evaluate the prepared scene using the caller's stable service bundle.
 ///

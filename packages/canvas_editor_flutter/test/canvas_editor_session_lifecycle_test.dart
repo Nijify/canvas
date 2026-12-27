@@ -117,22 +117,19 @@ _pumpEditor(
   required CanvasSceneDocument scene,
   required CanvasRuntimeResources resources,
   required _ResourceProbeExtension probe,
-  List<EditorExtension<CanvasSceneDocument>> extraExtensions =
-      const <EditorExtension<CanvasSceneDocument>>[],
+  ScenePreparer? preparer,
 }) async {
   late EditorActionDispatcher capturedActions;
 
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.expand(
-        child: CanvasSceneEditor(
+        child: CanvasEditorSurface<CanvasSceneDocument>(
           key: key,
-          initialScene: scene,
+          initialDocument: scene,
+          adapter: CanvasSceneDocumentAdapter(preparer: preparer),
           resources: resources,
-          extensions: <EditorExtension<CanvasSceneDocument>>[
-            probe,
-            ...extraExtensions,
-          ],
+          extensions: [probe],
           appBarBuilder: (_, _, actions, _) {
             capturedActions = actions;
             return null;
@@ -351,11 +348,7 @@ void main() {
         scene: _scene('selected'),
         resources: _resources('A'),
         probe: probe,
-        extraExtensions: <EditorExtension<CanvasSceneDocument>>[
-          StaticEditorExtension<CanvasSceneDocument>(
-            scenePreparer: _keepSelectedRendered,
-          ),
-        ],
+        preparer: _keepSelectedRendered,
       );
 
       editor.selection.selectItem('selected');

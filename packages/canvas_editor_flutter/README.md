@@ -116,12 +116,12 @@ CanvasSceneEditor(
 )
 ```
 
-**JSON** uses the editable base scene. **PNG** uses the latest resolved
-scene. `PngExportPort` receives that scene, a `CanvasPngSpec` and output
-metadata. Pass the scene directly to
-[FlutterCanvasPngRenderer](../canvas_renderer_flutter/README.md).
-The renderer applies any configured preparer once. Passing a prepared
-preview would apply the transformation twice.
+**JSON** uses the editable base scene. **PNG** uses a `ResolvedScene` captured
+when the export starts. Forward the complete input from `PngExportPort` to
+[FlutterCanvasPngRenderer](../canvas_renderer_flutter/README.md) with
+`renderer.renderPng(input: input)`. The renderer prepares the scene once
+after loading fonts and derives the default size and backing from the result.
+Pass a `CanvasPngSpec` to the renderer to override those defaults.
 
 ## Custom documents and extensions
 
@@ -139,9 +139,24 @@ CanvasEditorSurface<MyDocument>(
 ```
 
 Implement `EditorDocumentAdapter<MyDocument>` to read and replace the base
-scene and resolve it for display. An `EditorExtension<MyDocument>` can add
+scene. Return `ResolvedScene(scene)` from `resolve` for direct display, or
+bind preparation to the values captured for that document.
+
+```dart
+@override
+ResolvedScene resolve(MyDocument doc, Object? context) {
+  final opacity = doc.opacity;
+  return ResolvedScene(
+    doc.scene,
+    preparer: (scene, _) => scene.copyWith(backgroundOpacity: opacity),
+  );
+}
+```
+
+For plain scenes that need a fixed transformation, use
+`CanvasSceneDocumentAdapter(preparer: prepareScene)` with
+`CanvasEditorSurface<CanvasSceneDocument>`. An `EditorExtension` can add
 field codecs, surface features, actions, providers and inspector content.
-Combine preparation steps into a single `ScenePreparer`.
 
 See [Architecture](doc/architecture.md) for mutation rules, undo behavior
 and extension order.

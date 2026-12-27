@@ -1,8 +1,6 @@
 // Path: packages/canvas_editor_flutter/test/path_stroke_authoring_test.dart
 import 'package:canvas_core/canvas_core_runtime.dart' as rt;
 import 'package:canvas_editor_flutter/extensions.dart';
-import 'package:canvas_editor_flutter/src/editor_api.dart'
-    show CanvasSceneDocumentAdapter;
 import 'package:canvas_editor_flutter/src/presentation/inspector/controls.dart';
 import 'package:canvas_editor_flutter/src/presentation/inspector/inspector.dart'
     show buildSceneInspector;
@@ -72,13 +70,10 @@ class _Adapter extends EditorDocumentAdapter<rt.CanvasSceneDocument> {
   ) => base;
 
   @override
-  rt.CanvasSceneDocument resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
-    if (!resolveStroke) return document;
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
+    if (!resolveStroke) return rt.ResolvedScene(document);
     final node = rt.findById(document, 'path') as rt.PathNode;
-    return rt.replaceById(
+    final resolved = rt.replaceById(
       document,
       'path',
       node.copyWith(
@@ -87,6 +82,7 @@ class _Adapter extends EditorDocumentAdapter<rt.CanvasSceneDocument> {
         ),
       ),
     );
+    return rt.ResolvedScene(resolved);
   }
 
   @override

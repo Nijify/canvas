@@ -7,20 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
-CanvasSceneDocument _firstScenePreparer(
-  CanvasSceneDocument scene,
-  CoreServices _,
-) {
-  return scene;
-}
-
-CanvasSceneDocument _secondScenePreparer(
-  CanvasSceneDocument scene,
-  CoreServices _,
-) {
-  return scene;
-}
-
 FieldCodec _codec(String fallback) {
   return FieldCodec(fallback: fallback, writeCanonical: (base, _, _) => base);
 }
@@ -93,38 +79,6 @@ EditorActionSpec _action(EditorActionId id) {
 
 void main() {
   group('CompositeEditorExtension construction contributions', () {
-    test('allows zero scene preparers', () {
-      const extension = CompositeEditorExtension<Object>([]);
-
-      expect(extension.scenePreparer, isNull);
-    });
-
-    test('exposes one scene preparer by identity', () {
-      final extension = CompositeEditorExtension<Object>([
-        StaticEditorExtension<Object>(scenePreparer: _firstScenePreparer),
-      ]);
-
-      expect(extension.scenePreparer, same(_firstScenePreparer));
-    });
-
-    test('rejects multiple scene preparers', () {
-      final extension = CompositeEditorExtension<Object>([
-        StaticEditorExtension<Object>(scenePreparer: _firstScenePreparer),
-        StaticEditorExtension<Object>(scenePreparer: _secondScenePreparer),
-      ]);
-
-      expect(
-        () => extension.scenePreparer,
-        throwsA(
-          isA<StateError>().having(
-            (error) => error.message,
-            'message',
-            contains('Multiple editor extensions contributed a ScenePreparer'),
-          ),
-        ),
-      );
-    });
-
     test('merges codecs in order with later keys overriding earlier keys', () {
       const sharedKey = CanvasFieldKey('test.shared');
       const firstOnlyKey = CanvasFieldKey('test.first');

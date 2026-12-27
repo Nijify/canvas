@@ -46,22 +46,20 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
     required FlutterFontLoader fonts,
     IconResolver? icons,
     CanvasImageAssetResolver? images,
-    ScenePreparer? scenePreparer,
   }) : _fonts = fonts,
        _icons = icons,
-       _images = images,
-       _scenePreparer = scenePreparer;
+       _images = images;
 
   final FlutterFontLoader _fonts;
   final IconResolver? _icons;
   final CanvasImageAssetResolver? _images;
-  final ScenePreparer? _scenePreparer;
 
   @override
   Future<Uint8List> renderPng({
-    required CanvasSceneDocument scene,
-    required CanvasPngSpec spec,
+    required ResolvedScene input,
+    CanvasPngSpec? spec,
   }) async {
+    final scene = input.scene;
     requireCanvasSceneIntegrity(scene);
 
     final canonicalIconRefs = _collectIconRefs(scene);
@@ -90,9 +88,8 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
 
       // Final output owns preparation. A supplied preparer is invoked exactly
       // once and failures propagate to the caller.
-      final prepared = _scenePreparer?.call(scene, services) ?? scene;
-
-      if (_scenePreparer != null) requireCanvasSceneIntegrity(prepared);
+      final prepared = input.prepare(services);
+      requireCanvasSceneIntegrity(prepared);
 
       final preparedIconRefs = _collectIconRefs(prepared);
 
@@ -137,20 +134,22 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
 
       _ensureImageRastersDecoded(prepared, imagePool, rasterFailures);
 
+      final output = spec ?? CanvasPngSpec.forArtboard(prepared);
       final built = evaluateScene(
         prepared,
         services,
-        contentBounds: spec.cropToContent
+        contentBounds: output.cropToContent
             ? ContentBoundsSpec(
-                paddingPx: spec.contentPaddingPx,
-                policy: spec.contentBoundsPolicy ?? const ContentBoundsPolicy(),
+                paddingPx: output.contentPaddingPx,
+                policy:
+                    output.contentBoundsPolicy ?? const ContentBoundsPolicy(),
               )
             : null,
       );
 
       return await _encodePng(
         built: built,
-        spec: spec,
+        spec: output,
         imagePool: imagePool,
         textPipeline: textPipeline,
       );
@@ -354,9 +353,7 @@ Future<Uint8List> _encodePng({
 
   canvas.scale(pixelRatio);
 
-  // Preserve the previous exporter behavior: transparent output has no backing
-  // fill; opaque output receives a white backing surface before scene paint
-  // scene is painted.
+  // Opaque output receives a white backing before scene paint.
   if (!spec.transparent) {
     canvas.drawRect(
       ui.Rect.fromLTWH(0, 0, outputW, outputH),

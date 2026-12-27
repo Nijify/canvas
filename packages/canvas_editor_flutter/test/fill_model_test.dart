@@ -41,12 +41,11 @@ CanvasSceneDocument _sceneWithChildren(List<Node> children) {
 
 EditorRuntime<CanvasSceneDocument> _buildRuntime(
   CanvasSceneDocument scene, {
-  ScenePreparer? scenePreparer,
+  ScenePreparer? preparer,
 }) {
   return EditorRuntime<CanvasSceneDocument>(
     initial: scene,
-    adapter: const CanvasSceneDocumentAdapter(),
-    scenePreparer: scenePreparer,
+    adapter: CanvasSceneDocumentAdapter(preparer: preparer),
     services: CoreServices(textMeasurer: _FakeTextMeasurer()),
   );
 }
@@ -315,7 +314,7 @@ void main() {
         .copyWith(backgroundFill: CanvasFill.gradient(authored));
     final runtime = _buildRuntime(
       initial,
-      scenePreparer: (scene, _) => scene.copyWith(backgroundFill: gradient),
+      preparer: (scene, _) => scene.copyWith(backgroundFill: gradient),
     );
     addTearDown(runtime.dispose);
     await _showFillEditor(tester, runtime);

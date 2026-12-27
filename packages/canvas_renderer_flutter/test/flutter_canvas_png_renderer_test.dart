@@ -264,9 +264,8 @@ void main() {
         );
 
         final bytes = await renderer.renderPng(
-          scene: _backgroundScene(
-            size: const Size2D(40, 20),
-            color: 0xFF00FF00,
+          input: ResolvedScene(
+            _backgroundScene(size: const Size2D(40, 20), color: 0xFF00FF00),
           ),
           spec: const CanvasPngSpec(
             widthPx: 101,
@@ -290,11 +289,61 @@ void main() {
       },
     );
 
+    test('automatic output follows the prepared artboard and fill', () async {
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
+      var calls = 0;
+      final input = ResolvedScene(
+        _backgroundScene(size: const Size2D(400, 200), color: 0xff123456),
+        preparer: (scene, _) {
+          calls++;
+          return scene.copyWith(
+            artboardSize: const Size2D(10, 320),
+            backgroundFill: const CanvasFill.none(),
+          );
+        },
+      );
+
+      final image = await _decodePng(await renderer.renderPng(input: input));
+      try {
+        expect(calls, 1);
+        expect(image.width, 128);
+        expect(image.height, 4096);
+        expect(await _pixelAt(image, 64, 32), 0);
+      } finally {
+        image.dispose();
+      }
+    });
+
+    test('automatic backing follows the final background opacity', () {
+      final scene = _backgroundScene(
+        size: const Size2D(400, 200),
+        color: 0xff123456,
+      );
+      final spec = CanvasPngSpec.forArtboard(scene);
+      expect(spec.widthPx, 2048);
+      expect(spec.heightPx, 1024);
+      expect(spec.transparent, isFalse);
+      final cleared = scene.copyWith(backgroundOpacity: 0);
+      expect(CanvasPngSpec.forArtboard(cleared).transparent, isTrue);
+    });
+
+    test('automatic sizing keeps a very thin artboard nonempty', () {
+      final spec = CanvasPngSpec.forArtboard(
+        _emptyScene(size: const Size2D(10000, 1)),
+      );
+      expect(spec.widthPx, 2048);
+      expect(spec.heightPx, 1);
+    });
+
     test('contain fit centers artboard inside target', () async {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _backgroundScene(size: const Size2D(100, 50), color: 0xFFFF0000),
+        input: ResolvedScene(
+          _emptyScene(),
+          preparer: (_, _) =>
+              _backgroundScene(size: const Size2D(100, 50), color: 0xFFFF0000),
+        ),
         spec: const CanvasPngSpec(
           widthPx: 200,
           heightPx: 200,
@@ -323,7 +372,7 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _pathScene(),
+        input: ResolvedScene(_pathScene()),
         spec: const CanvasPngSpec(
           widthPx: 100,
           heightPx: 100,
@@ -349,7 +398,7 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _emptyScene(size: const Size2D(40, 20)),
+        input: ResolvedScene(_emptyScene(size: const Size2D(40, 20))),
         spec: const CanvasPngSpec(
           widthPx: 101,
           heightPx: 51,
@@ -373,7 +422,7 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _pathScene(),
+        input: ResolvedScene(_pathScene()),
         spec: const CanvasPngSpec(
           widthPx: 80,
           heightPx: 40,
@@ -398,7 +447,7 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _emptyScene(),
+        input: ResolvedScene(_emptyScene()),
         spec: const CanvasPngSpec(
           widthPx: 32,
           heightPx: 32,
@@ -420,36 +469,63 @@ void main() {
   });
 
   group('FlutterCanvasPngRenderer preparation', () {
-    test('invokes ScenePreparer exactly once', () async {
-      var preparationCalls = 0;
-
+    test('overlapping exports each prepare their own input once', () async {
+      final pending = Completer<bool>();
+      var first = true;
       final renderer = FlutterCanvasPngRenderer(
-        fonts: _RecordingFontLoader(),
-        scenePreparer: (scene, services) {
-          preparationCalls++;
-          return scene;
-        },
+        fonts: _RecordingFontLoader(
+          onEnsure: (_) {
+            if (!first) return false;
+            first = false;
+            return pending.future;
+          },
+        ),
       );
+      final scene = _emptyScene();
+      final calls = <int>[];
 
-      await renderer.renderPng(
-        scene: _backgroundScene(size: const Size2D(32, 32), color: 0xFF123456),
+      Future<Uint8List> render(int color) => renderer.renderPng(
+        input: ResolvedScene(
+          scene,
+          preparer: (source, _) {
+            calls.add(color);
+            return source.copyWith(backgroundFill: CanvasFill.solid(color));
+          },
+        ),
         spec: const CanvasPngSpec(widthPx: 32, heightPx: 32, pixelRatio: 1),
       );
 
-      expect(preparationCalls, 1);
+      final earlier = render(0xff112233);
+      final later = await render(0xff445566);
+      expect(calls, [0xff445566]);
+      pending.complete(true);
+      final bytes = await earlier;
+      expect(calls, [0xff445566, 0xff112233]);
+
+      Future<void> checkColor(Uint8List png, int expected) async {
+        final image = await _decodePng(png);
+        try {
+          expect(await _pixelAt(image, 16, 16), expected);
+        } finally {
+          image.dispose();
+        }
+      }
+
+      await checkColor(bytes, 0xff112233);
+      await checkColor(later, 0xff445566);
     });
 
     test('propagates ScenePreparer exceptions', () async {
-      final renderer = FlutterCanvasPngRenderer(
-        fonts: _RecordingFontLoader(),
-        scenePreparer: (_, _) {
-          throw StateError('preparation exploded');
-        },
-      );
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       await expectLater(
         renderer.renderPng(
-          scene: _emptyScene(),
+          input: ResolvedScene(
+            _emptyScene(),
+            preparer: (_, _) {
+              throw StateError('preparation exploded');
+            },
+          ),
           spec: const CanvasPngSpec(widthPx: 32, heightPx: 32),
         ),
         throwsA(_stateErrorContaining('preparation exploded')),
@@ -468,19 +544,19 @@ void main() {
         },
       );
 
-      final renderer = FlutterCanvasPngRenderer(
-        fonts: loader,
-        scenePreparer: (scene, services) {
-          expect(fontsEnsured, isTrue);
-
-          // Remove the text from final paint so this test is only about
-          // ordering rather than platform font registration.
-          return scene.copyWith(children: const <Node>[]);
-        },
-      );
+      final renderer = FlutterCanvasPngRenderer(fonts: loader);
 
       await renderer.renderPng(
-        scene: _textScene('CanonicalFont'),
+        input: ResolvedScene(
+          _textScene('CanonicalFont'),
+          preparer: (scene, services) {
+            expect(fontsEnsured, isTrue);
+
+            // Remove the text from final paint so this test is only about
+            // ordering rather than platform font registration.
+            return scene.copyWith(children: const <Node>[]);
+          },
+        ),
         spec: const CanvasPngSpec(widthPx: 100, heightPx: 60, pixelRatio: 1),
       );
 
@@ -498,10 +574,6 @@ void main() {
         final renderer = FlutterCanvasPngRenderer(
           fonts: loader,
           images: images,
-          scenePreparer: (scene, services) {
-            preparations++;
-            return scene;
-          },
         );
         final invalid = _imageScene().copyWith(
           artboardSize: const Size2D(0, 40),
@@ -509,7 +581,13 @@ void main() {
 
         await expectLater(
           renderer.renderPng(
-            scene: invalid,
+            input: ResolvedScene(
+              invalid,
+              preparer: (scene, services) {
+                preparations++;
+                return scene;
+              },
+            ),
             spec: const CanvasPngSpec(widthPx: 40, heightPx: 40),
           ),
           throwsArgumentError,
@@ -529,14 +607,18 @@ void main() {
         final renderer = FlutterCanvasPngRenderer(
           fonts: loader,
           images: images,
-          scenePreparer: (scene, services) {
-            return _imageScene().copyWith(artboardSize: const Size2D(0, 40));
-          },
         );
 
         await expectLater(
           renderer.renderPng(
-            scene: _emptyScene(),
+            input: ResolvedScene(
+              _emptyScene(),
+              preparer: (scene, services) {
+                return _imageScene().copyWith(
+                  artboardSize: const Size2D(0, 40),
+                );
+              },
+            ),
             spec: const CanvasPngSpec(widthPx: 40, heightPx: 40),
           ),
           throwsArgumentError,
@@ -555,14 +637,16 @@ void main() {
         final scene = _emptyScene().copyWith(children: [group]);
         final renderer = FlutterCanvasPngRenderer(
           fonts: _RecordingFontLoader(),
-          scenePreparer: (input, services) {
-            children.add(group);
-            return input;
-          },
         );
         await expectLater(
           renderer.renderPng(
-            scene: scene,
+            input: ResolvedScene(
+              scene,
+              preparer: (input, services) {
+                children.add(group);
+                return input;
+              },
+            ),
             spec: const CanvasPngSpec(widthPx: 40, heightPx: 40),
           ),
           throwsArgumentError,
@@ -581,7 +665,7 @@ void main() {
 
       await expectLater(
         renderer.renderPng(
-          scene: _textScene('MissingFont'),
+          input: ResolvedScene(_textScene('MissingFont')),
           spec: const CanvasPngSpec(widthPx: 100, heightPx: 60),
         ),
         throwsA(_stateErrorContaining('unknown font')),
@@ -602,7 +686,7 @@ void main() {
 
       await expectLater(
         renderer.renderPng(
-          scene: scene,
+          input: ResolvedScene(scene),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
         ),
         throwsA(
@@ -632,18 +716,20 @@ void main() {
         }),
       );
       final bytes = await renderer.renderPng(
-        scene: _emptyScene().copyWith(
-          children: [
-            Node.icon(
-              id: 'vector',
-              xf: Affine2D.translation(32, 32),
-              iconRef: 'vector',
-              sizePx: 24,
-              appearance: CanvasAppearance(
-                foreground: CanvasFill.solid(0xff123456),
+        input: ResolvedScene(
+          _emptyScene().copyWith(
+            children: [
+              Node.icon(
+                id: 'vector',
+                xf: Affine2D.translation(32, 32),
+                iconRef: 'vector',
+                sizePx: 24,
+                appearance: CanvasAppearance(
+                  foreground: CanvasFill.solid(0xff123456),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         spec: const CanvasPngSpec(
           widthPx: 64,
@@ -664,16 +750,16 @@ void main() {
     });
 
     test('rejects new prepared font family', () async {
-      final renderer = FlutterCanvasPngRenderer(
-        fonts: _RecordingFontLoader(),
-        scenePreparer: (scene, services) {
-          return _textScene('PreparedFont');
-        },
-      );
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       await expectLater(
         renderer.renderPng(
-          scene: _textScene('CanonicalFont'),
+          input: ResolvedScene(
+            _textScene('CanonicalFont'),
+            preparer: (scene, services) {
+              return _textScene('PreparedFont');
+            },
+          ),
           spec: const CanvasPngSpec(widthPx: 100, heightPx: 60),
         ),
         throwsA(_stateErrorContaining('unapproved font family')),
@@ -698,18 +784,20 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(
         fonts: _RecordingFontLoader(),
         icons: icons,
-        scenePreparer: (scene, services) {
-          return scene.copyWith(
-            children: <Node>[
-              const Node.icon(id: 'prepared-icon', iconRef: 'new-icon'),
-            ],
-          );
-        },
       );
 
       await expectLater(
         renderer.renderPng(
-          scene: _emptyScene(),
+          input: ResolvedScene(
+            _emptyScene(),
+            preparer: (scene, services) {
+              return scene.copyWith(
+                children: <Node>[
+                  const Node.icon(id: 'prepared-icon', iconRef: 'new-icon'),
+                ],
+              );
+            },
+          ),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
         ),
         throwsA(_stateErrorContaining('unapproved icon reference')),
@@ -722,14 +810,16 @@ void main() {
       final renderer = FlutterCanvasPngRenderer(
         fonts: _RecordingFontLoader(),
         images: images,
-        scenePreparer: (scene, services) {
-          return _imageScene(sourceRef: 'media:unapproved');
-        },
       );
 
       await expectLater(
         renderer.renderPng(
-          scene: _emptyScene(),
+          input: ResolvedScene(
+            _emptyScene(),
+            preparer: (scene, services) {
+              return _imageScene(sourceRef: 'media:unapproved');
+            },
+          ),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
         ),
         throwsA(_stateErrorContaining('unapproved image source reference')),
@@ -758,27 +848,29 @@ void main() {
         final dataUri = await _createPngDataUri();
 
         final images = _RecordingImageResolver(
-          sources: <String, String>{'media:logo': dataUri},
-          intrinsics: const <String, Size2D>{'media:logo': Size2D(4, 4)},
+          sources: <String, String>{'media:sample': dataUri},
+          intrinsics: const <String, Size2D>{'media:sample': Size2D(4, 4)},
         );
 
         final renderer = FlutterCanvasPngRenderer(
           fonts: _RecordingFontLoader(),
           images: images,
-          scenePreparer: (scene, services) {
-            return _imageScene(
-              elementId: 'prepared-image',
-              assetId: 'prepared-asset',
-              sourceRef: 'media:logo',
-            );
-          },
         );
 
         final bytes = await renderer.renderPng(
-          scene: _imageScene(
-            elementId: 'canonical-image',
-            assetId: 'canonical-asset',
-            sourceRef: 'media:logo',
+          input: ResolvedScene(
+            _imageScene(
+              elementId: 'canonical-image',
+              assetId: 'canonical-asset',
+              sourceRef: 'media:sample',
+            ),
+            preparer: (scene, services) {
+              return _imageScene(
+                elementId: 'prepared-image',
+                assetId: 'prepared-asset',
+                sourceRef: 'media:sample',
+              );
+            },
           ),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64, pixelRatio: 1),
         );
@@ -792,20 +884,20 @@ void main() {
     );
 
     test('allows preparer to remove canonical dependency', () async {
-      final renderer = FlutterCanvasPngRenderer(
-        fonts: _RecordingFontLoader(),
-        scenePreparer: (scene, services) {
-          return scene.copyWith(
-            assets: const <CanvasAssetId, CanvasImageAsset>{},
-            children: const <Node>[],
-          );
-        },
-      );
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _imageScene(
-          sourceRef: 'media:removed',
-          intrinsicSize: const Size2D(4, 4),
+        input: ResolvedScene(
+          _imageScene(
+            sourceRef: 'media:removed',
+            intrinsicSize: const Size2D(4, 4),
+          ),
+          preparer: (scene, services) {
+            return scene.copyWith(
+              assets: const <CanvasAssetId, CanvasImageAsset>{},
+              children: const <Node>[],
+            );
+          },
         ),
         spec: const CanvasPngSpec(widthPx: 64, heightPx: 64, pixelRatio: 1),
       );
@@ -814,26 +906,26 @@ void main() {
     });
 
     test('allows preparer to generate path geometry', () async {
-      final renderer = FlutterCanvasPngRenderer(
-        fonts: _RecordingFontLoader(),
-        scenePreparer: (scene, services) {
-          return scene.copyWith(
-            children: <Node>[
-              Node.path(
-                id: 'generated-shape',
-                xf: Affine2D.translation(20, 20),
-                geometry: RectSource(x: -10, y: -10, width: 20, height: 20),
-                appearance: CanvasAppearance(
-                  foreground: CanvasFill.solid(0xFF336699),
-                ),
-              ),
-            ],
-          );
-        },
-      );
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
-        scene: _emptyScene(),
+        input: ResolvedScene(
+          _emptyScene(),
+          preparer: (scene, services) {
+            return scene.copyWith(
+              children: <Node>[
+                Node.path(
+                  id: 'generated-shape',
+                  xf: Affine2D.translation(20, 20),
+                  geometry: RectSource(x: -10, y: -10, width: 20, height: 20),
+                  appearance: CanvasAppearance(
+                    foreground: CanvasFill.solid(0xFF336699),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         spec: const CanvasPngSpec(widthPx: 64, heightPx: 64, pixelRatio: 1),
       );
 
@@ -860,7 +952,7 @@ void main() {
         );
 
         final bytes = await renderer.renderPng(
-          scene: scene,
+          input: ResolvedScene(scene),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64, pixelRatio: 1),
         );
 
@@ -886,9 +978,11 @@ void main() {
 
         await expectLater(
           renderer.renderPng(
-            scene: _imageScene(
-              sourceRef: sourceRef,
-              intrinsicSize: const Size2D(4, 4),
+            input: ResolvedScene(
+              _imageScene(
+                sourceRef: sourceRef,
+                intrinsicSize: const Size2D(4, 4),
+              ),
             ),
             spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
           ),
@@ -932,9 +1026,11 @@ void main() {
 
         await expectLater(
           renderer.renderPng(
-            scene: _imageScene(
-              sourceRef: 'media:bad',
-              intrinsicSize: const Size2D(4, 4),
+            input: ResolvedScene(
+              _imageScene(
+                sourceRef: 'media:bad',
+                intrinsicSize: const Size2D(4, 4),
+              ),
             ),
             spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
           ),
@@ -965,9 +1061,11 @@ void main() {
 
       await expectLater(
         renderer.renderPng(
-          scene: _imageScene(
-            sourceRef: 'media:missing',
-            intrinsicSize: const Size2D(4, 4),
+          input: ResolvedScene(
+            _imageScene(
+              sourceRef: 'media:missing',
+              intrinsicSize: const Size2D(4, 4),
+            ),
           ),
           spec: const CanvasPngSpec(widthPx: 64, heightPx: 64),
         ),
@@ -993,7 +1091,7 @@ void main() {
       );
 
       final bytes = await renderer.renderPng(
-        scene: _imageScene(sourceRef: sourceRef),
+        input: ResolvedScene(_imageScene(sourceRef: sourceRef)),
         spec: const CanvasPngSpec(widthPx: 64, heightPx: 64, pixelRatio: 1),
       );
 

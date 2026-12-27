@@ -48,6 +48,7 @@ void main() {
         composable.CanvasEditorSurface,
         composable.EditorExtension,
         composable.EditorSurfaceFeatures,
+        composable.CanvasSceneDocumentAdapter,
         composable.EditorDocumentAdapter,
         composable.EditorDocumentHost,
         composable.EditorSelectionHost,
@@ -60,7 +61,7 @@ void main() {
         composable.EditorInteractionPolicy,
       ];
 
-      expect(supportedTypes, hasLength(14));
+      expect(supportedTypes, hasLength(15));
     });
 
     test('capability entrypoints export focused optional integrations', () {
