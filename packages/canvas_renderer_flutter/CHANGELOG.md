@@ -1,3 +1,12 @@
+## 2.0.0
+
+- **Breaking:** Replace `renderPng(scene: document, spec: spec)` with
+  `renderPng(input: ResolvedScene(document), spec: spec)`. Move any
+  `FlutterCanvasPngRenderer` constructor `scenePreparer` to the request
+  using `ResolvedScene(document, preparer: prepareScene)`.
+- Requires `canvas_core` ^1.1.0. Each export prepares its own input after
+  font loading, even when multiple exports share the renderer.
+
 ## 1.0.0
 
 - First stable release of the Flutter renderer, text and image resources,

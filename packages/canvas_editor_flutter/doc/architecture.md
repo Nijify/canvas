@@ -12,14 +12,16 @@ setup and examples.
 | --- | --- | --- |
 | Base | `adapter.getBase(source)` | Editable layers, object tree and scene JSON |
 | Resolved | `adapter.resolve(source, context)` | Preview preparation and PNG handoff |
-| Prepared | Optional `ScenePreparer` applied to the resolved scene | Evaluation, painting and interaction geometry |
+| Prepared | `input.prepare(services)` | Evaluation, painting and interaction geometry |
 
 History tracks the full source document, including host metadata. A preview
 uses the same `CoreServices` instance for preparation and evaluation.
 
 For PNG export, `resolveSceneForOutput()` resolves the latest source, including
-any in-progress edit. It stops before preparation. This lets the final renderer
-load resources and prepare exactly once without reusing a stale preview.
+any in-progress edit. It prunes unused image assets and forwards the
+`ResolvedScene` with its callback intact. Capture settings in the adapter
+when resolving so later edits cannot change pending exports. The final
+renderer prepares the snapshot once using its own services.
 
 ## Mutation model
 
@@ -81,14 +83,13 @@ The host manages the underlying files and any references outside the scene.
 
 `CompositeEditorExtension` processes the supplied list in order.
 
-- The surface reads field codecs, surface features and at most one scene
-  preparer before attachment. A second preparer throws `StateError`.
+- The surface reads field codecs and surface features before attachment.
 - Later codecs override earlier entries with the same field key. Surface
   features merge in order.
 - Extensions attach in order. Actions and providers retain that order.
   The last non-null inspector field row builder wins.
 - Extensions dispose in reverse order when the session ends.
 
-The surface passes the selected preparer and codecs to the runtime. Hooks
+The surface passes the merged codecs to the runtime. Hooks
 that build providers, actions and inspector content can use state initialized
 during `attach`.

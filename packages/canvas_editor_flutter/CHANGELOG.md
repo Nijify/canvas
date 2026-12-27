@@ -1,3 +1,15 @@
+## 2.0.0
+
+- **Breaking:** Return a `ResolvedScene` from `EditorDocumentAdapter.resolve`
+  and `EditorController.resolveSceneForOutput`. Move preparation from
+  `EditorExtension.scenePreparer` to the adapter's result. For plain scenes,
+  use `CanvasSceneDocumentAdapter(preparer: prepareScene)` with
+  `CanvasEditorSurface` from `extensions.dart`.
+- **Breaking:** Change the `scene` argument of `PngExportPort.sharePng` and
+  `savePng` to `required ResolvedScene input`. Forward the complete input
+  to `renderPng` so the renderer can prepare it after loading fonts.
+- Requires `canvas_core` ^1.1.0 and `canvas_renderer_flutter` ^2.0.0.
+
 ## 1.0.0
 
 - First stable release of the Flutter editor, extension and host APIs.

@@ -1,4 +1,4 @@
-## Unreleased
+## 1.1.0
 
 - Add `ResolvedScene` to keep a document and its preparation callback together
   while rendering resources load. Scene JSON stays at v7.
