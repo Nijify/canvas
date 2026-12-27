@@ -86,10 +86,7 @@ final class _MetadataSceneDocumentAdapter
   }
 
   @override
-  ResolvedScene resolve(
-    _MetadataSceneDocument document,
-    Object? context,
-  ) {
+  ResolvedScene resolve(_MetadataSceneDocument document, Object? context) {
     return ResolvedScene(document.base);
   }
 

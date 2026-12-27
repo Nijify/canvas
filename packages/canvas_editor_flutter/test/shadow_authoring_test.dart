@@ -114,10 +114,7 @@ final class _ResolvedShadowAdapter
   }
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     final node = rt.findById(document, 'text');
 
     if (node is! rt.TextNode) {
@@ -160,10 +157,7 @@ final class _DeniedShadowAdapter
   }
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     return rt.ResolvedScene(document);
   }
 

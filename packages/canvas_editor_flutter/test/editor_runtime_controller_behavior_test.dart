@@ -203,10 +203,7 @@ final class _ResolvedTextAdapter
   }
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     final node = rt.findById(document, 't1');
     if (node is! rt.TextNode) return rt.ResolvedScene(document);
 
@@ -237,10 +234,7 @@ final class _OmitNodesFromRenderAdapter
   }
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     return rt.ResolvedScene(document.copyWith(children: const <rt.Node>[]));
   }
 }
@@ -263,10 +257,7 @@ final class _DerivedNodeAdapter
   }
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     final resolved = document.copyWith(
       children: <rt.Node>[
         _baseTextNode.copyWith(id: 'derived', text: 'Derived title'),

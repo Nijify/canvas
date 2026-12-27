@@ -70,10 +70,7 @@ class _Adapter extends EditorDocumentAdapter<rt.CanvasSceneDocument> {
   ) => base;
 
   @override
-  rt.ResolvedScene resolve(
-    rt.CanvasSceneDocument document,
-    Object? context,
-  ) {
+  rt.ResolvedScene resolve(rt.CanvasSceneDocument document, Object? context) {
     if (!resolveStroke) return rt.ResolvedScene(document);
     final node = rt.findById(document, 'path') as rt.PathNode;
     final resolved = rt.replaceById(

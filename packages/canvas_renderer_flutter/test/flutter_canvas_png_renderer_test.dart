@@ -265,10 +265,7 @@ void main() {
 
         final bytes = await renderer.renderPng(
           input: ResolvedScene(
-            _backgroundScene(
-              size: const Size2D(40, 20),
-              color: 0xFF00FF00,
-            ),
+            _backgroundScene(size: const Size2D(40, 20), color: 0xFF00FF00),
           ),
           spec: const CanvasPngSpec(
             widthPx: 101,
@@ -344,10 +341,8 @@ void main() {
       final bytes = await renderer.renderPng(
         input: ResolvedScene(
           _emptyScene(),
-          preparer: (_, _) => _backgroundScene(
-            size: const Size2D(100, 50),
-            color: 0xFFFF0000,
-          ),
+          preparer: (_, _) =>
+              _backgroundScene(size: const Size2D(100, 50), color: 0xFFFF0000),
         ),
         spec: const CanvasPngSpec(
           widthPx: 200,
