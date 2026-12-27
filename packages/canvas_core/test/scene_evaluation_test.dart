@@ -57,6 +57,29 @@ void main() {
       expect(calls, [same(services), same(other)]);
     });
 
+    test('pruning preserves preparation and leaves the source intact', () {
+      final source = scene.copyWith(
+        assets: const {
+          'unused': CanvasImageAsset(
+            sourceRef: 'asset:unused.png',
+            intrinsicSize: Size2D(10, 10),
+          ),
+        },
+      );
+      final input = ResolvedScene(
+        source,
+        preparer: (trimmed, _) {
+          expect(trimmed.assets, isEmpty);
+          return trimmed.copyWith(backgroundOpacity: 0.5);
+        },
+      );
+
+      final output = input.withoutUnusedImageAssets();
+      expect(output.scene.assets, isEmpty);
+      expect(output.prepare(services).backgroundOpacity, 0.5);
+      expect(input.scene.assets, contains('unused'));
+    });
+
     test('propagates preparation failures', () {
       final failure = StateError('Preparation failed');
       final input = ResolvedScene(scene, preparer: (_, _) => throw failure);

@@ -276,8 +276,6 @@ class _CanvasEditorSurfaceState<TSourceDocument>
       List<EditorExtension<TSourceDocument>>.unmodifiable(widget.extensions),
     );
 
-    final scenePreparer = _extension.scenePreparer;
-
     final fieldCodecs = Map<CanvasFieldKey, FieldCodec>.unmodifiable(
       _extension.fieldCodecs,
     );
@@ -291,7 +289,6 @@ class _CanvasEditorSurfaceState<TSourceDocument>
       adapter: widget.adapter,
       services: services,
       initialContext: widget.initialResolveContext,
-      scenePreparer: scenePreparer,
       maxHistory: 100,
       contentBounds: viewportFraming.contentBoundsSpec,
       extraFieldCodecs: fieldCodecs,

@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 final class _FakePngExportPort implements PngExportPort {
   @override
   Future<String> sharePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
     String? text,
@@ -16,7 +16,7 @@ final class _FakePngExportPort implements PngExportPort {
 
   @override
   Future<String> savePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
   }) async => 'saved';

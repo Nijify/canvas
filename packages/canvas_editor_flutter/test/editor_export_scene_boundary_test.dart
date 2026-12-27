@@ -63,7 +63,7 @@ class _FakeEditorController implements EditorController {
   ValueListenable<CanvasSceneDocument> get document => _document;
 
   @override
-  CanvasSceneDocument resolveSceneForOutput() => _outputScene;
+  ResolvedScene resolveSceneForOutput() => ResolvedScene(_outputScene);
 
   @override
   ValueListenable<bool> get canUndo => _canUndo;
@@ -107,20 +107,20 @@ class _RecordingPngExportPort implements PngExportPort {
   int shareCalls = 0;
   int saveCalls = 0;
 
-  CanvasSceneDocument? scene;
+  ResolvedScene? input;
   CanvasPngSpec? spec;
   String? filename;
   String? text;
 
   @override
   Future<String> sharePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
     String? text,
   }) async {
     shareCalls++;
-    this.scene = scene;
+    this.input = input;
     this.spec = spec;
     this.filename = filename;
     this.text = text;
@@ -129,12 +129,12 @@ class _RecordingPngExportPort implements PngExportPort {
 
   @override
   Future<String> savePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
   }) async {
     saveCalls++;
-    this.scene = scene;
+    this.input = input;
     this.spec = spec;
     this.filename = filename;
     return 'saved';
@@ -193,7 +193,9 @@ final class _SourceDocument {
 }
 
 final class _ResolvingAdapter extends EditorDocumentAdapter<_SourceDocument> {
-  const _ResolvingAdapter();
+  const _ResolvingAdapter(this.onPrepare);
+
+  final VoidCallback onPrepare;
 
   @override
   CanvasSceneDocument getBase(_SourceDocument doc) => doc.base;
@@ -204,14 +206,24 @@ final class _ResolvingAdapter extends EditorDocumentAdapter<_SourceDocument> {
   }
 
   @override
-  CanvasSceneDocument resolve(_SourceDocument doc, Object? context) {
+  ResolvedScene resolve(_SourceDocument doc, Object? context) {
     final isCurrentContext = context == 'current';
 
-    return doc.base.copyWith(
+    final resolved = doc.base.copyWith(
       artboardSize: isCurrentContext
           ? const Size2D(400, 200)
           : const Size2D(320, 160),
       backgroundOpacity: isCurrentContext ? 0.4 : 0.3,
+    );
+    return ResolvedScene(
+      resolved,
+      preparer: (scene, _) {
+        onPrepare();
+        return scene.copyWith(
+          artboardSize: const Size2D(100, 400),
+          backgroundOpacity: isCurrentContext ? 0.9 : 0.8,
+        );
+      },
     );
   }
 }
@@ -266,16 +278,9 @@ void main() {
 
       final runtime = EditorRuntime<_SourceDocument>(
         initial: _SourceDocument(baseScene),
-        adapter: const _ResolvingAdapter(),
+        adapter: _ResolvingAdapter(() => preparerCalls++),
         services: CoreServices(textMeasurer: _FakeTextMeasurer()),
         initialContext: 'initial',
-        scenePreparer: (scene, services) {
-          preparerCalls++;
-          return scene.copyWith(
-            artboardSize: const Size2D(100, 400),
-            backgroundOpacity: 0.9,
-          );
-        },
       );
 
       addTearDown(runtime.dispose);
@@ -309,13 +314,18 @@ void main() {
 
       expect(port.shareCalls, 1);
       expect(port.saveCalls, 0);
-      expect(port.scene?.artboardSize, const Size2D(400, 200));
-      expect(port.scene?.backgroundOpacity, 0.4);
+      expect(port.input?.scene.artboardSize, const Size2D(400, 200));
+      expect(port.input?.scene.backgroundOpacity, 0.4);
       expect(
         preparerCalls,
         preparerCallsBeforeExport,
         reason: 'Editor PNG export must not invoke ScenePreparer.',
       );
+      runtime.setResolveContext('another');
+      await tester.pump();
+      final output = port.input!.prepare(runtime.services);
+      expect(output.backgroundOpacity, 0.9);
+      expect(runtime.render.value.scene.backgroundOpacity, 0.8);
       expect(port.spec?.widthPx, 2048);
       expect(port.spec?.heightPx, 1024);
       expect(port.spec?.pixelRatio, 2.0);
@@ -360,7 +370,7 @@ void main() {
 
     expect(port.shareCalls, 0);
     expect(port.saveCalls, 1);
-    expect(identical(port.scene, outputScene), isTrue);
+    expect(identical(port.input?.scene, outputScene), isTrue);
     expect(port.spec?.widthPx, 2048);
     expect(port.spec?.heightPx, 1024);
     expect(port.filename, 'canvas_export.png');

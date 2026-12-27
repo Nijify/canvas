@@ -110,11 +110,11 @@ List<EditorActionSpec> pngExportActions(PngExportCapability capability) {
       isVisible: (_) => capability.canShare,
       invoke: (ctx) async {
         await _withSpinner(ctx, () async {
-          final scene = ctx.controller.resolveSceneForOutput();
+          final input = ctx.controller.resolveSceneForOutput();
 
           final msg = await capability.port.sharePng(
-            scene: scene,
-            spec: _pngExportSpec(scene),
+            input: input,
+            spec: _pngExportSpec(input.scene),
             filename: 'canvas_export.png',
           );
 
@@ -132,11 +132,11 @@ List<EditorActionSpec> pngExportActions(PngExportCapability capability) {
 
       invoke: (ctx) async {
         await _withSpinner(ctx, () async {
-          final scene = ctx.controller.resolveSceneForOutput();
+          final input = ctx.controller.resolveSceneForOutput();
 
           final msg = await capability.port.savePng(
-            scene: scene,
-            spec: _pngExportSpec(scene),
+            input: input,
+            spec: _pngExportSpec(input.scene),
             filename: 'canvas_export.png',
           );
 

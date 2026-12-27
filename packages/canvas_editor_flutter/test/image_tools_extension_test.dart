@@ -171,8 +171,8 @@ final class _ImageSourceDeniedAdapter
   }
 
   @override
-  CanvasSceneDocument resolve(_PolicyDocument document, Object? context) {
-    return document.base;
+  ResolvedScene resolve(_PolicyDocument document, Object? context) {
+    return ResolvedScene(document.base);
   }
 
   @override
@@ -200,12 +200,14 @@ Future<_MountedEditor> _pumpSceneEditor(
   WidgetTester tester, {
   required CanvasSceneDocument scene,
   required List<EditorExtension<CanvasSceneDocument>> extensions,
+  ScenePreparer? preparer,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.expand(
-        child: CanvasSceneEditor(
-          initialScene: scene,
+        child: CanvasEditorSurface<CanvasSceneDocument>(
+          initialDocument: scene,
+          adapter: CanvasSceneDocumentAdapter(preparer: preparer),
           resources: canvasRuntimeResourcesForTest(),
           extensions: extensions,
         ),
@@ -416,8 +418,10 @@ void main() {
       const BackgroundRemovalSuccess(sourceRef: 'media:foreground'),
     );
 
-    final preparer = StaticEditorExtension<CanvasSceneDocument>(
-      scenePreparer: (scene, _) {
+    final editor = await _pumpSceneEditor(
+      tester,
+      scene: _singleImageScene(),
+      preparer: (scene, _) {
         final node = findById(scene, _imageA);
         if (node is! ImageNode) return scene;
 
@@ -438,13 +442,7 @@ void main() {
           node.copyWith(assetId: preparedAssetId),
         );
       },
-    );
-
-    final editor = await _pumpSceneEditor(
-      tester,
-      scene: _singleImageScene(),
       extensions: <EditorExtension<CanvasSceneDocument>>[
-        preparer,
         backgroundRemovalExtension<CanvasSceneDocument>(port: port),
       ],
     );

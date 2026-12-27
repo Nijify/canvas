@@ -1,7 +1,6 @@
 // Path: packages/canvas_editor_flutter/lib/src/editor_extensions.dart
 
-import 'package:canvas_core/canvas_core_runtime.dart'
-    show CanvasFieldKey, ScenePreparer;
+import 'package:canvas_core/canvas_core_runtime.dart' show CanvasFieldKey;
 import 'package:canvas_editor_flutter/src/editor_field_codecs.dart'
     show FieldCodec;
 import 'package:canvas_editor_flutter/src/editor_hosts.dart'
@@ -32,7 +31,6 @@ class EditorExtensionContext<TSourceDocument> {
 /// Product-agnostic capability-composition seam for editor surfaces.
 ///
 /// Construction-time configuration is read once, before [attach]:
-/// - [scenePreparer]
 /// - [fieldCodecs]
 /// - [surfaceFeatures]
 ///
@@ -42,12 +40,6 @@ class EditorExtensionContext<TSourceDocument> {
 /// may be read again when the editor surface rebuilds.
 abstract class EditorExtension<TSourceDocument> {
   const EditorExtension();
-
-  /// Optional transformation applied after document resolution and before the
-  /// runtime evaluates the prepared scene.
-  ///
-  /// An editor session may have at most one contributed preparer.
-  ScenePreparer? get scenePreparer => null;
 
   /// Additional or overriding document field codecs.
   ///
@@ -72,14 +64,10 @@ abstract class EditorExtension<TSourceDocument> {
 class StaticEditorExtension<TSourceDocument>
     extends EditorExtension<TSourceDocument> {
   const StaticEditorExtension({
-    this.scenePreparer,
     this.fieldCodecs = const <CanvasFieldKey, FieldCodec>{},
     this.surfaceFeatures = const EditorSurfaceFeatures(),
     this.actionSpecs = const <EditorActionSpec>[],
   });
-
-  @override
-  final ScenePreparer? scenePreparer;
 
   @override
   final Map<CanvasFieldKey, FieldCodec> fieldCodecs;
@@ -96,27 +84,6 @@ class CompositeEditorExtension<TSourceDocument>
   const CompositeEditorExtension(this.extensions);
 
   final List<EditorExtension<TSourceDocument>> extensions;
-
-  @override
-  ScenePreparer? get scenePreparer {
-    ScenePreparer? result;
-
-    for (final extension in extensions) {
-      final candidate = extension.scenePreparer;
-      if (candidate == null) continue;
-
-      if (result != null) {
-        throw StateError(
-          'Multiple editor extensions contributed a ScenePreparer. '
-          'Compose preparation explicitly and contribute exactly one preparer.',
-        );
-      }
-
-      result = candidate;
-    }
-
-    return result;
-  }
 
   @override
   Map<CanvasFieldKey, FieldCodec> get fieldCodecs =>

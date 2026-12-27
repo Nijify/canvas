@@ -432,7 +432,7 @@ final class _ExamplePngExportPort implements PngExportPort {
 
   @override
   Future<String> sharePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
     String? text,
@@ -445,10 +445,7 @@ final class _ExamplePngExportPort implements PngExportPort {
 
     final sharePositionOrigin = Offset.zero & MediaQuery.sizeOf(context);
 
-    final bytes = await renderer.renderPng(
-      input: ResolvedScene(scene),
-      spec: spec,
-    );
+    final bytes = await renderer.renderPng(input: input, spec: spec);
 
     await sharing.SharePlus.instance.share(
       sharing.ShareParams(
@@ -466,7 +463,7 @@ final class _ExamplePngExportPort implements PngExportPort {
 
   @override
   Future<String> savePng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
     required String filename,
   }) {

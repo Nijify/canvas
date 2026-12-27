@@ -7,9 +7,6 @@
 //
 // Use these APIs to adapt the editor to different document models and product
 // experiences while retaining the package's editing runtime and UI components.
-//
-// As part of the package's 0.x series, these APIs may evolve between minor
-// releases.
 
 library;
 
@@ -91,6 +88,7 @@ export 'src/presentation/widgets/editor_app_bar.dart'
 export 'src/editor_api.dart'
     show
         EditorController,
+        CanvasSceneDocumentAdapter,
         EditorDocumentAdapter,
         EditorEdit,
         EditorEditResult,
