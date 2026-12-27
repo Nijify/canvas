@@ -12,7 +12,8 @@ bounds. Keeping them together prevents a renderer from drawing one document
 with another document's geometry.
 
 1. The host resolves application data into a `CanvasSceneDocument`.
-2. An optional `ScenePreparer` transforms the resolved scene synchronously.
+2. The host can pair the document with a `ScenePreparer` in a `ResolvedScene`.
+   After resource loading, `prepare` runs the transformation synchronously.
 3. `evaluateScene` calls `computeScene` to derive draw order, world transforms,
    layout bounds and paint bounds. It uses the same `CoreServices` instance
    as the preparer.
