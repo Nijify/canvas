@@ -4,6 +4,9 @@
   `renderPng(input: ResolvedScene(document), spec: spec)`. Move any
   `FlutterCanvasPngRenderer` constructor `scenePreparer` to the request
   using `ResolvedScene(document, preparer: prepareScene)`.
+- **Breaking:** Implementations of `renderPng` now accept an optional
+  `CanvasPngSpec? spec`. When omitted, use `CanvasPngSpec.forArtboard` on
+  the prepared scene. Explicit dimensions and backing options still win.
 - Requires `canvas_core` ^1.1.0. Each export prepares its own input after
   font loading, even when multiple exports share the renderer.
 

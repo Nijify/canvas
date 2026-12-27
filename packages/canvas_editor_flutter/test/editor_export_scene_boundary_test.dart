@@ -9,8 +9,6 @@ import 'package:canvas_editor_flutter/src/interaction/selection_controllers.dart
 import 'package:canvas_editor_flutter/src/presentation/actions/editor_action_sets.dart';
 import 'package:canvas_editor_flutter/src/presentation/actions/editor_actions.dart';
 import 'package:canvas_editor_flutter/src/runtime/editor_runtime.dart';
-import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'
-    show CanvasPngSpec;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,20 +106,17 @@ class _RecordingPngExportPort implements PngExportPort {
   int saveCalls = 0;
 
   ResolvedScene? input;
-  CanvasPngSpec? spec;
   String? filename;
   String? text;
 
   @override
   Future<String> sharePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
     String? text,
   }) async {
     shareCalls++;
     this.input = input;
-    this.spec = spec;
     this.filename = filename;
     this.text = text;
     return 'shared';
@@ -130,12 +125,10 @@ class _RecordingPngExportPort implements PngExportPort {
   @override
   Future<String> savePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
   }) async {
     saveCalls++;
     this.input = input;
-    this.spec = spec;
     this.filename = filename;
     return 'saved';
   }
@@ -324,11 +317,9 @@ void main() {
       runtime.setResolveContext('another');
       await tester.pump();
       final output = port.input!.prepare(runtime.services);
+      expect(output.artboardSize, const Size2D(100, 400));
       expect(output.backgroundOpacity, 0.9);
       expect(runtime.render.value.scene.backgroundOpacity, 0.8);
-      expect(port.spec?.widthPx, 2048);
-      expect(port.spec?.heightPx, 1024);
-      expect(port.spec?.pixelRatio, 2.0);
       expect(port.filename, 'canvas_export.png');
     },
   );
@@ -371,8 +362,6 @@ void main() {
     expect(port.shareCalls, 0);
     expect(port.saveCalls, 1);
     expect(identical(port.input?.scene, outputScene), isTrue);
-    expect(port.spec?.widthPx, 2048);
-    expect(port.spec?.heightPx, 1024);
     expect(port.filename, 'canvas_export.png');
   });
 }

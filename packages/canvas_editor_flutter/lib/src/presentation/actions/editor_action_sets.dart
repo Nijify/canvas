@@ -2,10 +2,7 @@
 
 import 'dart:convert';
 
-import 'package:canvas_core/canvas_core_runtime.dart'
-    show CanvasFillNone, CanvasSceneDocument, encodeCanvasScene;
-import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'
-    show CanvasPngSpec;
+import 'package:canvas_core/canvas_core_runtime.dart' show encodeCanvasScene;
 import 'package:canvas_editor_flutter/src/editor_host_capabilities.dart';
 import 'package:canvas_editor_flutter/src/presentation/actions/editor_actions.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,7 +111,6 @@ List<EditorActionSpec> pngExportActions(PngExportCapability capability) {
 
           final msg = await capability.port.sharePng(
             input: input,
-            spec: _pngExportSpec(input.scene),
             filename: 'canvas_export.png',
           );
 
@@ -136,7 +132,6 @@ List<EditorActionSpec> pngExportActions(PngExportCapability capability) {
 
           final msg = await capability.port.savePng(
             input: input,
-            spec: _pngExportSpec(input.scene),
             filename: 'canvas_export.png',
           );
 
@@ -187,23 +182,4 @@ List<EditorActionSpec> sceneJsonExportActions(JsonExportCapability capability) {
       },
     ),
   ];
-}
-
-CanvasPngSpec _pngExportSpec(CanvasSceneDocument scene) {
-  final art = scene.artboardSize;
-
-  const maxSide = 2048.0;
-  final scale = maxSide / (art.w > art.h ? art.w : art.h);
-
-  final widthPx = (art.w * scale).round();
-  final heightPx = (art.h * scale).round();
-
-  return CanvasPngSpec(
-    widthPx: widthPx,
-    heightPx: heightPx,
-    transparent:
-        scene.backgroundFill is CanvasFillNone ||
-        !(scene.backgroundOpacity > 0),
-    pixelRatio: 2.0,
-  );
 }

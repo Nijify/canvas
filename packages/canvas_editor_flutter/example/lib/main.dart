@@ -433,7 +433,6 @@ final class _ExamplePngExportPort implements PngExportPort {
   @override
   Future<String> sharePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
     String? text,
   }) async {
@@ -445,7 +444,7 @@ final class _ExamplePngExportPort implements PngExportPort {
 
     final sharePositionOrigin = Offset.zero & MediaQuery.sizeOf(context);
 
-    final bytes = await renderer.renderPng(input: input, spec: spec);
+    final bytes = await renderer.renderPng(input: input);
 
     await sharing.SharePlus.instance.share(
       sharing.ShareParams(
@@ -464,7 +463,6 @@ final class _ExamplePngExportPort implements PngExportPort {
   @override
   Future<String> savePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
   }) {
     throw UnsupportedError('PNG saving is not available in this example.');

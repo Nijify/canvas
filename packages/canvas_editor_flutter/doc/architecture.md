@@ -21,7 +21,9 @@ For PNG export, `resolveSceneForOutput()` resolves the latest source, including
 any in-progress edit. It prunes unused image assets and forwards the
 `ResolvedScene` with its callback intact. Capture settings in the adapter
 when resolving so later edits cannot change pending exports. The final
-renderer prepares the snapshot once using its own services.
+renderer prepares the snapshot once using its own services. The editor leaves
+PNG sizing to the renderer so changes to the artboard during preparation
+also affect the automatic output dimensions.
 
 ## Mutation model
 

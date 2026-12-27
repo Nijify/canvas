@@ -159,6 +159,12 @@ final bytes = await pngRenderer.renderPng(
 Use `ResolvedScene(document)` for a scene that needs no preparation. Each
 export carries its own callback, so concurrent requests can share a renderer.
 
+Omit `spec` to match the prepared artboard. The longer side is 2048 units
+at 2× density (4096 pixels). The shorter side rounds to at least one unit.
+A missing background or zero background opacity leaves the backing transparent.
+Otherwise the renderer paints over white. Pass an explicit `CanvasPngSpec`
+to control the output dimensions, crop and backing yourself.
+
 The renderer checks scene integrity, resolves icons and loads fonts before
 calling the optional `ScenePreparer` once. Preparation can drop dependencies
 or reuse existing resources under new node and asset IDs. It cannot introduce

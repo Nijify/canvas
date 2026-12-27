@@ -4,8 +4,6 @@
 // Host apps provide concrete implementations for persistence and output.
 
 import 'package:canvas_core/canvas_core_runtime.dart' show ResolvedScene;
-import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'
-    show CanvasPngSpec;
 
 /// Host-owned final PNG operation.
 ///
@@ -16,14 +14,12 @@ import 'package:canvas_renderer_flutter/canvas_renderer_flutter.dart'
 abstract interface class PngExportPort {
   Future<String> sharePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
     String? text,
   });
 
   Future<String> savePng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
     required String filename,
   });
 }

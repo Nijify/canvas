@@ -292,12 +292,62 @@ void main() {
       },
     );
 
+    test('automatic output follows the prepared artboard and fill', () async {
+      final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
+      var calls = 0;
+      final input = ResolvedScene(
+        _backgroundScene(size: const Size2D(400, 200), color: 0xff123456),
+        preparer: (scene, _) {
+          calls++;
+          return scene.copyWith(
+            artboardSize: const Size2D(10, 320),
+            backgroundFill: const CanvasFill.none(),
+          );
+        },
+      );
+
+      final image = await _decodePng(await renderer.renderPng(input: input));
+      try {
+        expect(calls, 1);
+        expect(image.width, 128);
+        expect(image.height, 4096);
+        expect(await _pixelAt(image, 64, 32), 0);
+      } finally {
+        image.dispose();
+      }
+    });
+
+    test('automatic backing follows the final background opacity', () {
+      final scene = _backgroundScene(
+        size: const Size2D(400, 200),
+        color: 0xff123456,
+      );
+      final spec = CanvasPngSpec.forArtboard(scene);
+      expect(spec.widthPx, 2048);
+      expect(spec.heightPx, 1024);
+      expect(spec.transparent, isFalse);
+      final cleared = scene.copyWith(backgroundOpacity: 0);
+      expect(CanvasPngSpec.forArtboard(cleared).transparent, isTrue);
+    });
+
+    test('automatic sizing keeps a very thin artboard nonempty', () {
+      final spec = CanvasPngSpec.forArtboard(
+        _emptyScene(size: const Size2D(10000, 1)),
+      );
+      expect(spec.widthPx, 2048);
+      expect(spec.heightPx, 1);
+    });
+
     test('contain fit centers artboard inside target', () async {
       final renderer = FlutterCanvasPngRenderer(fonts: _RecordingFontLoader());
 
       final bytes = await renderer.renderPng(
         input: ResolvedScene(
-          _backgroundScene(size: const Size2D(100, 50), color: 0xFFFF0000),
+          _emptyScene(),
+          preparer: (_, _) => _backgroundScene(
+            size: const Size2D(100, 50),
+            color: 0xFFFF0000,
+          ),
         ),
         spec: const CanvasPngSpec(
           widthPx: 200,

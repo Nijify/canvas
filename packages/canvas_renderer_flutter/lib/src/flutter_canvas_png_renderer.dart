@@ -57,7 +57,7 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
   @override
   Future<Uint8List> renderPng({
     required ResolvedScene input,
-    required CanvasPngSpec spec,
+    CanvasPngSpec? spec,
   }) async {
     final scene = input.scene;
     requireCanvasSceneIntegrity(scene);
@@ -134,20 +134,22 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
 
       _ensureImageRastersDecoded(prepared, imagePool, rasterFailures);
 
+      final output = spec ?? CanvasPngSpec.forArtboard(prepared);
       final built = evaluateScene(
         prepared,
         services,
-        contentBounds: spec.cropToContent
+        contentBounds: output.cropToContent
             ? ContentBoundsSpec(
-                paddingPx: spec.contentPaddingPx,
-                policy: spec.contentBoundsPolicy ?? const ContentBoundsPolicy(),
+                paddingPx: output.contentPaddingPx,
+                policy:
+                    output.contentBoundsPolicy ?? const ContentBoundsPolicy(),
               )
             : null,
       );
 
       return await _encodePng(
         built: built,
-        spec: spec,
+        spec: output,
         imagePool: imagePool,
         textPipeline: textPipeline,
       );
@@ -351,9 +353,7 @@ Future<Uint8List> _encodePng({
 
   canvas.scale(pixelRatio);
 
-  // Preserve the previous exporter behavior: transparent output has no backing
-  // fill; opaque output receives a white backing surface before scene paint
-  // scene is painted.
+  // Opaque output receives a white backing before scene paint.
   if (!spec.transparent) {
     canvas.drawRect(
       ui.Rect.fromLTWH(0, 0, outputW, outputH),

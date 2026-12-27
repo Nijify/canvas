@@ -119,8 +119,9 @@ CanvasSceneEditor(
 **JSON** uses the editable base scene. **PNG** uses a `ResolvedScene` captured
 when the export starts. Forward the complete input from `PngExportPort` to
 [FlutterCanvasPngRenderer](../canvas_renderer_flutter/README.md) with
-`renderer.renderPng(input: input, spec: spec)`. The renderer calls
-`input.prepare` once after loading fonts.
+`renderer.renderPng(input: input)`. The renderer prepares the scene once
+after loading fonts and derives the default size and backing from the result.
+Pass a `CanvasPngSpec` to the renderer to override those defaults.
 
 ## Custom documents and extensions
 
