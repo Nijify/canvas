@@ -143,11 +143,10 @@ final pngRenderer = FlutterCanvasPngRenderer(
   fonts: fonts,
   icons: appIcons,
   images: appImageResolver,
-  scenePreparer: scenePreparer,
 );
 
 final bytes = await pngRenderer.renderPng(
-  scene: resolvedCanonicalScene,
+  input: ResolvedScene(document, preparer: prepareScene),
   spec: const CanvasPngSpec(
     widthPx: 1080,
     heightPx: 1080,
@@ -156,6 +155,9 @@ final bytes = await pngRenderer.renderPng(
   ),
 );
 ```
+
+Use `ResolvedScene(document)` for a scene that needs no preparation. Each
+export carries its own callback, so concurrent requests can share a renderer.
 
 The renderer checks scene integrity, resolves icons and loads fonts before
 calling the optional `ScenePreparer` once. Preparation can drop dependencies

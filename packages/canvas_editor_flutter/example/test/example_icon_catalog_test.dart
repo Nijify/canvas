@@ -94,7 +94,7 @@ void main() {
       ],
     );
     final png = await renderer.renderPng(
-      scene: scene,
+      input: ResolvedScene(scene),
       spec: const CanvasPngSpec(widthPx: 384, heightPx: 128, pixelRatio: 1),
     );
     final codec = await ui.instantiateImageCodec(png);

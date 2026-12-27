@@ -46,22 +46,20 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
     required FlutterFontLoader fonts,
     IconResolver? icons,
     CanvasImageAssetResolver? images,
-    ScenePreparer? scenePreparer,
   }) : _fonts = fonts,
        _icons = icons,
-       _images = images,
-       _scenePreparer = scenePreparer;
+       _images = images;
 
   final FlutterFontLoader _fonts;
   final IconResolver? _icons;
   final CanvasImageAssetResolver? _images;
-  final ScenePreparer? _scenePreparer;
 
   @override
   Future<Uint8List> renderPng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
   }) async {
+    final scene = input.scene;
     requireCanvasSceneIntegrity(scene);
 
     final canonicalIconRefs = _collectIconRefs(scene);
@@ -90,9 +88,8 @@ final class FlutterCanvasPngRenderer implements CanvasPngRenderer {
 
       // Final output owns preparation. A supplied preparer is invoked exactly
       // once and failures propagate to the caller.
-      final prepared = _scenePreparer?.call(scene, services) ?? scene;
-
-      if (_scenePreparer != null) requireCanvasSceneIntegrity(prepared);
+      final prepared = input.prepare(services);
+      requireCanvasSceneIntegrity(prepared);
 
       final preparedIconRefs = _collectIconRefs(prepared);
 

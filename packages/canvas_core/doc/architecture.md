@@ -21,8 +21,8 @@ with another document's geometry.
    separately so selection rules do not affect document layout.
 
 The caller decides where preparation happens. For example, the
-[Flutter PNG renderer](../../canvas_renderer_flutter/README.md) takes a resolved
-scene and runs its own preparer once.
+[Flutter PNG renderer](../../canvas_renderer_flutter/README.md) takes a `ResolvedScene`
+and calls its `prepare` method once per export.
 
 ## Resource identity and layout
 

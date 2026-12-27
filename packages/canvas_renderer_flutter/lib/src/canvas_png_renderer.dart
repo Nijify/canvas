@@ -41,12 +41,11 @@ final class CanvasPngSpec {
 
 /// Canonical final-output PNG rendering boundary.
 ///
-/// Implementations receive an unresolved-for-rendering but otherwise canonical
-/// runtime scene. Scene preparation, resource preflight, layout, painting, and
-/// PNG encoding belong behind this boundary.
+/// Each request supplies a resolved scene with its own optional preparation.
+/// The renderer owns resource preflight, preparation, layout and encoding.
 abstract interface class CanvasPngRenderer {
   Future<Uint8List> renderPng({
-    required CanvasSceneDocument scene,
+    required ResolvedScene input,
     required CanvasPngSpec spec,
   });
 }

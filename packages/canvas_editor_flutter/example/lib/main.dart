@@ -445,7 +445,10 @@ final class _ExamplePngExportPort implements PngExportPort {
 
     final sharePositionOrigin = Offset.zero & MediaQuery.sizeOf(context);
 
-    final bytes = await renderer.renderPng(scene: scene, spec: spec);
+    final bytes = await renderer.renderPng(
+      input: ResolvedScene(scene),
+      spec: spec,
+    );
 
     await sharing.SharePlus.instance.share(
       sharing.ShareParams(
